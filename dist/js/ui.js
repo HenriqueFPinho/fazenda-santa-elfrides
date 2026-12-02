@@ -61,8 +61,14 @@ function render() {
   }
   if (tab === "consulta") {
     $("#view").innerHTML =
-      `<div class="card"><h2>Consultar animal</h2><div id="animal-search" role="search"><div class="fields">${field("search", "Número do brinco")}<div><label for="search-color">Cor do brinco</label><select id="search-color"><option value="">Selecione a cor</option>${TAG_COLORS.map(c=>`<option>${esc(c)}</option>`).join("")}${db.animals.some(a=>!a.tagColor)?'<option value="sem-cor">Sem cor registrada</option>':''}</select></div></div><div class="actions"><button type="button" class="primary" id="searchbtn">Buscar animal</button></div></div>${animalLotPicker()}<div id="result" class="empty"><i>◉</i>O histórico de cada animal, em um só lugar.</div></div>`;
+      `<div class="card"><h2>Consultar animal</h2><div id="animal-search" role="search"><div class="fields">${field("search", "Número do brinco")}<div><label for="search-color">Cor do brinco</label><select id="search-color" disabled><option value="">Selecione a cor</option>${TAG_COLORS.map(c=>`<option>${esc(c)}</option>`).join("")}${db.animals.some(a=>!a.tagColor)?'<option value="sem-cor">Sem cor registrada</option>':''}</select></div></div><div class="actions"><button type="button" class="primary" id="searchbtn">Buscar animal</button></div></div>${animalLotPicker()}<div id="result" class="empty"><i>◉</i>O histórico de cada animal, em um só lugar.</div></div>`;
     $("#searchbtn").onclick = () => lookup();
+    $("#search").oninput = () => {
+      const tag = $("#search").value.trim().toUpperCase();
+      const color = $("#search-color");
+      color.value = "";
+      color.disabled = !tag || animalsWithTag(tag).length < 2;
+    };
     $("#search").onkeydown = e => {
       if (e.key === "Enter") { e.preventDefault(); lookup(); }
     };
@@ -74,7 +80,8 @@ function render() {
     };
     bindLotPicker(member => {
       $("#search").value = member ? member.tagNumber || member.id : "";
-      $("#search-color").value = member ? member.tagColor || "sem-cor" : "";
+      $("#search-color").value = "";
+      $("#search-color").disabled = true;
       $("#result").textContent = "";
       if (member) lookup(member);
     });

@@ -1,26 +1,35 @@
 // Consulta e administração da ficha
 
 function lookup(selected) {
-  const tag = $("#search").value.trim().toUpperCase();
-  const color = $("#search-color").value;
-  if (!tag || !color) {
-    $(tag ? "#search-color" : "#search").focus();
-    return toast(tag ? "⚠️ Selecione a cor do brinco." : "⚠️ Informe o brinco do animal.");
-  }
-  const matches = animalsWithTag(tag).filter(a => (a.tagColor || "sem-cor") === color);
-  if (!matches.includes(selected) && matches.length > 1) return chooseAnimal(matches, lookup);
-  const a = matches.includes(selected) ? selected : matches[0];
+  const search = $("#search");
+  const color = $("#search-color");
+  const result = $("#result");
+  const tag = search.value.trim().toUpperCase();
+  const candidates = tag ? animalsWithTag(tag) : [];
+  const needsColor = candidates.length > 1;
+  color.disabled = !needsColor;
+  if (!needsColor) color.value = "";
+  const selectedAnimal = candidates.includes(selected) ? selected : null;
+  if (selectedAnimal && needsColor) color.value = selectedAnimal.tagColor || "sem-cor";
+  const matches = needsColor
+    ? candidates.filter(animal => (animal.tagColor || "sem-cor") === color.value)
+    : candidates;
+  if (!selectedAnimal && matches.length > 1) return chooseAnimal(matches, lookup);
+  const a = selectedAnimal || matches[0];
   if (!a) {
-    $("#result").className = "empty";
-    $("#result").textContent = "";
-    $("#search").focus();
+    result.className = "empty";
+    result.textContent = "";
+    (needsColor ? color : search).focus();
+    if (!tag) return toast("⚠️ Informe o brinco do animal.");
+    if (!needsColor) return toast("⚠️ Animal não possui registro com este brinco.");
+    if (!color.value) return toast("⚠️ Há mais de um animal com este brinco. Selecione a cor.");
     return toast("⚠️ Animal não possui registro com este brinco e esta cor.");
   }
-  $("#result").className = "";
+  result.className = "";
   const w = sort(a);
   const minimum = w.reduce((min, point) => Math.min(min, point.kg), Infinity);
   const maximum = w.reduce((max, point) => Math.max(max, point.kg), -Infinity);
-  $("#result").innerHTML =
+  result.innerHTML =
     `<div class="row"><h2>Brinco ${esc(a.id)}</h2><span class="pill">${esc(cat(a))}</span></div><p>${esc(a.breed || "Raça não informada")} · Idade: ${esc(hasInfo(a.age) ? a.age : "não informada")} ${hasInfo(a.age) ? "meses" : ""} · Entrada: ${date(a.arrival)}</p>${entryDetails(a)}${exitSummary(a.exit)}${movementHistory(a)}${bathHistory(a)}<div class="grid"><div><h3>Histórico de pesagens</h3>${w.length > 1 ? `<svg class="chart" viewBox="0 0 400 120" role="img" aria-label="Evolução do peso"><polyline fill="none" stroke="#6e8d4e" stroke-width="3" points="${w.map((p, i) => `${10 + (i * 380) / (w.length - 1)},${100 - ((p.kg - minimum) * 80) / (maximum - minimum || 1)}`).join(" ")}"/></svg>` : ""}${w.map((r, i) => `<div class="row"><span>${date(r.day)}</span><b>${r.kg} kg</b><span>${i ? (r.kg - w[i - 1].kg).toFixed(1) + " kg" : "Primeiro registro"}</span></div>`).join("")}<h3>Comparar duas pesagens</h3><div class="fields"><select id="c1">${w.map((r, i) => `<option value="${i}">${date(r.day)} · ${r.kg} kg</option>`).join("")}</select><select id="c2">${w.map((r, i) => `<option value="${i}" ${i === w.length - 1 ? "selected" : ""}>${date(r.day)} · ${r.kg} kg</option>`).join("")}</select></div><p id="difference"></p></div><div><h3>Vacinas e próximas doses</h3>${a.vaccines.length ? a.vaccines.map((v) => `<div class="row"><span><b>${esc(v.name)}</b><br><span class="muted">Aplicação: ${date(v.day)}<br>Próxima: ${date(v.next)}</span></span>${vaccinationBadge(v.next)}</div>`).join("") : "<p>Sem informação de vacinação.</p>"}</div></div><div class="actions">${canManageAnimal() && !a.exit ? '<button id="exit">Registrar saída</button>' : ""}<button id="export-excel">Exportar Excel</button></div>${animalAdminActions()}`;
   const compare = () =>
     ($("#difference").textContent = w.length
@@ -53,7 +62,6 @@ function lookup(selected) {
           if (!x.tagColor && !$("#search-color").querySelector('option[value="sem-cor"]')) {
             $("#search-color").add(new Option("Sem cor registrada", "sem-cor"));
           }
-          $("#search-color").value = x.tagColor || "sem-cor";
           lookup(x);
         } catch (error) {
           toast(error instanceof SyntaxError ? "Dados inválidos. Revise os campos." : error.message);
