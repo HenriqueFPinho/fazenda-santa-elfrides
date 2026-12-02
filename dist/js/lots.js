@@ -190,9 +190,9 @@ async function confirmDeleteLot(lot) {
     if (!signedIn || !editUnlocked) return;
     const previous=db;
     db=withoutLot(db,lot.id);
-    try { save(); } catch {
+    try { save(); } catch (error) {
       db=previous;
-      $('#delete-lot-error').textContent='Não foi possível excluir o lote. Tente novamente.';
+      $('#delete-lot-error').textContent=storageWriteMessage(error, 'Não foi possível excluir o lote. Tente novamente.');
       return;
     }
     $('#modal').close();
@@ -218,7 +218,8 @@ function addAnimalsToLot(data, lotId, ids) {
   for (const id of selected) {
     const animal = data.animals.find(item => item.id === id);
     if (!animal) throw Error('Um dos animais selecionados não está mais cadastrado.');
-    if (hasInfo(animal.lot)) throw Error(`O animal ${id} já está vinculado ao Lote ${animal.lot}.`);
+    const [linkedLot] = animalLots(animal);
+    if (linkedLot) throw Error(`O animal ${id} já está vinculado ao Lote ${linkedLot}.`);
     if (animal.exit) throw Error(`O animal ${id} não está na fazenda.`);
   }
   return {...data, animals: data.animals.map(animal => selected.has(animal.id) ? {...animal, lot: lotId} : animal)};
@@ -231,8 +232,9 @@ function bindLotAnimalSelection(lotId) {
     const animals = db.animals.filter(animal => lotKey(animal.id).includes(query))
       .sort((a,b) => a.id.localeCompare(b.id, 'pt-BR', {numeric:true}));
     $('#lot-candidates').innerHTML = animals.map((animal, index) => {
-      const blocked = hasInfo(animal.lot) || Boolean(animal.exit);
-      return `<label class="lot-candidate"><input type="checkbox" data-candidate="${index}" ${blocked ? 'disabled' : ''} ${selected.has(animal.id) ? 'checked' : ''}><span><b>${esc(animal.id)}</b>${hasInfo(animal.lot) ? `<small>Vinculado ao Lote ${esc(animal.lot)}</small>` : ''}${animal.exit ? `<small>${esc(statusLabel(animalStatus(animal)))} · Fora da fazenda</small>` : ''}</span></label>`;
+      const [linkedLot] = animalLots(animal);
+      const blocked = Boolean(linkedLot || animal.exit);
+      return `<label class="lot-candidate"><input type="checkbox" data-candidate="${index}" ${blocked ? 'disabled' : ''} ${selected.has(animal.id) ? 'checked' : ''}><span><b>${esc(animal.id)}</b>${linkedLot ? `<small>Vinculado ao Lote ${esc(linkedLot)}</small>` : ''}${animal.exit ? `<small>${esc(statusLabel(animalStatus(animal)))} · Fora da fazenda</small>` : ''}</span></label>`;
     }).join('') || '<p>Nenhum animal encontrado.</p>';
     $('#lot-candidates').querySelectorAll('[data-candidate]').forEach(input => {
       input.onchange = () => {

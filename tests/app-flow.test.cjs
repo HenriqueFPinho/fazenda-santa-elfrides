@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const nodes={};const node=s=>nodes[s]||={value:'',files:[],dataset:{},open:false,close(){this.open=false;},focus(){},reset(){},querySelectorAll(){return []}};
-let failure=false,message='',downloaded,confirmation=true;
-const ctx=vm.createContext({document:{querySelector:node,querySelectorAll:()=>[],body:{classList:{add(){},remove(){}}}},localStorage:{getItem:()=>null,setItem(){if(failure)throw Error('Sem espaço')}},crypto:require('node:crypto').webcrypto,TextEncoder,confirm:()=>confirmation});
+let stored=null,failure=false,message='',downloaded,confirmation=true;
+const ctx=vm.createContext({document:{querySelector:node,querySelectorAll:()=>[],body:{classList:{add(){},remove(){}}}},localStorage:{getItem:()=>stored,setItem(key,value){if(failure)throw Error('Sem espaço');stored=value;}},crypto:require('node:crypto').webcrypto,TextEncoder,confirm:()=>confirmation});
 for(const f of ['config','utils','rules','lots','ui','records','auth','demo','returns','files','consult','exits'])vm.runInContext(fs.readFileSync((f==='demo'?`${__dirname}/fixtures/demo.js`:`${__dirname}/../dist/js/${f}.js`),'utf8'),ctx);
 const run=s=>vm.runInContext(s,ctx);
 ctx.stats=()=>{};ctx.render=()=>{};ctx.toast=s=>message=s;ctx.modal=()=>{};ctx.lookup=()=>{};ctx.download=(...args)=>{downloaded=args;};

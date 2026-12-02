@@ -9,4 +9,6 @@ for(const expression of ["addAnimalsToLot(db,'001',['B'])","addAnimalsToLot(db,'
 assert.equal(run("lotAcceptsAnimals({animals:[{exit:{day:'2020-01-01',reason:'Morte'}}]})"),false);
 assert.equal(run("lotAcceptsAnimals({animals:[],plannedExitDate:'2020-01-01'})"),true);
 assert.equal(run("addAnimalsToLot(db,'001',['A','A']).animals.filter(a=>a.id==='A').length"),1);
+run("db.animals[0].additionalLots=['002']");
+assert.throws(() => run("addAnimalsToLot(db,'001',['A'])"), /vinculado ao Lote 002/);
 console.log('PASS seleção múltipla, vínculo existente, saída, lote fechado, atomicidade e ausência de duplicação.');

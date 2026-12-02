@@ -3,8 +3,9 @@
 let storageError = null;
 let storedData = null;
 let db = {animals: [], session: []};
+const STORAGE_KEY = "campo-v1";
 try {
-  storedData = localStorage.getItem("campo-v1");
+  storedData = localStorage.getItem(STORAGE_KEY);
   if (storedData) db = JSON.parse(storedData);
   if (!db || !Array.isArray(db.animals) || !Array.isArray(db.session)) throw Error("Formato inválido.");
 } catch (error) {
@@ -12,8 +13,21 @@ try {
   db = {animals: [], session: []};
 }
 
+class StorageConflictError extends Error {
+  constructor() {
+    super("Os registros mudaram em outra aba. Recarregue o site antes de continuar.");
+  }
+}
+
 function persist(data) {
-  localStorage.setItem("campo-v1", JSON.stringify(data));
+  if (localStorage.getItem(STORAGE_KEY) !== storedData) throw new StorageConflictError();
+  const snapshot = JSON.stringify(data);
+  localStorage.setItem(STORAGE_KEY, snapshot);
+  storedData = snapshot;
+}
+
+function storageWriteMessage(error, fallback) {
+  return error instanceof StorageConflictError ? error.message : fallback;
 }
 
 let tab = "consulta";

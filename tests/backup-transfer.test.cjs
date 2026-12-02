@@ -53,3 +53,19 @@ test('backup baixado transfere todos os registros para outro navegador e persist
   assert.match(reopened.run('readOnlyAnimal(db.animals[0])'),/meses/);
   assert.match(reopened.run("tab='individual';profileFields()"),/Idade \(Em meses\)/);
 });
+
+test('carrega um lote antigo no início e preserva todos os seus vínculos', () => {
+  const original = JSON.stringify({
+    animals: [{id:'A01',lot:'9',additionalLots:['10'],weights:[],vaccines:[]}],
+    lots: [
+      {id:'9',kind:'Compra',entryDate:'2026-01-01',plannedExitDate:'2026-09-01',spent:100},
+      {id:'10',kind:'Criação própria',entryDate:'2026-01-01',plannedExitDate:'2026-09-01'},
+    ],
+    session: [],
+  });
+  const opened = browser(original);
+  assert.equal(opened.run('storageError'), null);
+  assert.equal(opened.run('db.lots[0].id'), '009');
+  assert.equal(opened.run('animalLots(db.animals[0]).join(",")'), '009,010');
+  assert.equal(opened.stored(), original);
+});

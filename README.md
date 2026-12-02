@@ -4,7 +4,7 @@ Sistema de cadastro e manejo do rebanho em HTML, CSS e JavaScript, sem dependên
 
 ## Acessar o site
 
-[Fazenda Santa Elfrides — abrir o site](https://henriquexon.github.io/fazenda-santa-elfrides/)
+[Fazenda Santa Elfrides — abrir o site](https://henriquefpinho.github.io/fazenda-santa-elfrides/)
 
 ## Estrutura
 

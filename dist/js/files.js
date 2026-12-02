@@ -50,23 +50,24 @@ function validateAnimal(animal) {
   return animal;
 }
 
-function validateBackup(data) {
+function validateBackup(data, {normalizeLots = false} = {}) {
   if (!data || !Array.isArray(data.animals) || !Array.isArray(data.session)) throw Error("Arquivo de backup inválido.");
+  const ids = new Set();
+  for (const animal of data.animals) {
+    validateAnimal(animal);
+    if (ids.has(animal.id)) throw Error("O backup contém fichas duplicadas.");
+    ids.add(animal.id);
+  }
+  if (data.lots !== undefined && (!Array.isArray(data.lots) || data.lots.some(lot => typeof lot?.id !== "string")))
+    throw Error("Lista de lotes inválida.");
+  if (normalizeLots) data = normalizeLotNumbers(data);
   if (data.lots !== undefined) {
-    if (!Array.isArray(data.lots)) throw Error("Lista de lotes inválida.");
     const lotIds = new Set();
     for (const lot of data.lots) {
-      if (!lot || typeof lot.id !== "string") throw Error("Lote inválido.");
       const validated = validateLot(lot);
       if (lotIds.has(validated.id)) throw Error("O backup contém lotes duplicados.");
       lotIds.add(validated.id);
     }
-  }
-  const ids = new Set();
-  for (const animal of data.animals) {
-    validateAnimal(animal);
-    if (ids.has(animal.id)) throw Error("O backup contém brincos duplicados.");
-    ids.add(animal.id);
   }
   if (data.session.some(r => !r || !ids.has(r.id) || typeof r.kg !== "number" || !Number.isFinite(r.kg) || r.kg <= 0 || !validDate(r.day))) throw Error("Sessão inválida no backup.");
   if (data.lastWeighingDay && !validDate(data.lastWeighingDay)) throw Error("Data de pesagem inválida no backup.");

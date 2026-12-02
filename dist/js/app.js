@@ -27,16 +27,13 @@ $("#settings").onclick = () => {
       const file = e.target.files[0];
       if (!file) return;
       const imported = JSON.parse(await file.text());
-      if (!Array.isArray(imported?.animals)) throw Error("Arquivo de backup inválido.");
-      imported.animals.forEach(validateAdditionalLots);
-      const x = normalizeLotNumbers(imported);
-      validateBackup(x);
+      const restored = validateBackup(imported, {normalizeLots: true});
       if (
         (await authorize()) &&
         confirm("Substituir os registros locais por esta cópia?")
       ) {
         const previous = db;
-        db = x;
+        db = restored;
         try { save(); } catch (error) { db = previous; throw error; }
         $("#modal").close();
         render();
@@ -80,11 +77,6 @@ async function enterFarm(e) {
     document.body.classList.add("signed-in");
     $("#login-password").value = "";
     $("#login-error").textContent = "";
-    try {
-      const normalized = normalizeLotNumbers(db);
-      if (canManageAnimal()) persist(normalized);
-      db = normalized;
-    } catch (error) { toast(error.message || "Não foi possível atualizar os números dos lotes."); }
     tab = "consulta";
     render();
   } else {
@@ -92,7 +84,7 @@ async function enterFarm(e) {
     $("#login-password").value = "";
     $("#login-password").focus();
   }
-};
+}
 
 $("#login-form").onsubmit = enterFarm;
 $("#login-enter").onclick = enterFarm;
@@ -114,7 +106,9 @@ $("#logout").onclick = () => {
 };
 
 $("#login-error").textContent = "";
-try { validateBackup(db); } catch (error) { storageError = error; }
+if (!storageError) {
+  try { db = validateBackup(db, {normalizeLots: true}); } catch (error) { storageError = error; }
+}
 if (storageError) {
   $("#login-error").textContent = "Os dados locais não puderam ser lidos. Entre para obter uma cópia de recuperação.";
 } else render();

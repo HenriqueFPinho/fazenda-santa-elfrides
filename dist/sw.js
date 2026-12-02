@@ -1,6 +1,6 @@
 // Arquivos essenciais da Fazenda Santa Elfrides para acesso sem internet.
 const CACHE_PREFIX = "fazenda-santa-elfrides-offline-";
-const CACHE_VERSION = "8";
+const CACHE_VERSION = "9";
 const CACHE_NAME = CACHE_PREFIX + "v" + CACHE_VERSION;
 const APP_SHELL = [
   "./",
@@ -9,22 +9,22 @@ const APP_SHELL = [
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
-  "./js/config.js",
-  "./js/utils.js",
-  "./js/rules.js",
-  "./js/ui.js",
-  "./js/records.js",
+  `./js/config.js?v=${CACHE_VERSION}`,
+  `./js/utils.js?v=${CACHE_VERSION}`,
+  `./js/rules.js?v=${CACHE_VERSION}`,
+  `./js/ui.js?v=${CACHE_VERSION}`,
+  `./js/records.js?v=${CACHE_VERSION}`,
   `./js/consult.js?v=${CACHE_VERSION}`,
-  "./js/exits.js",
-  "./js/campo.js",
-  "./js/auth.js",
-  "./js/returns.js",
-  "./js/files.js",
-  "./js/lots.js",
-  "./js/test-data.js",
-  "./js/merge.js",
-  "./js/app.js",
-  "./js/offline.js",
+  `./js/exits.js?v=${CACHE_VERSION}`,
+  `./js/campo.js?v=${CACHE_VERSION}`,
+  `./js/auth.js?v=${CACHE_VERSION}`,
+  `./js/returns.js?v=${CACHE_VERSION}`,
+  `./js/files.js?v=${CACHE_VERSION}`,
+  `./js/lots.js?v=${CACHE_VERSION}`,
+  `./js/test-data.js?v=${CACHE_VERSION}`,
+  `./js/merge.js?v=${CACHE_VERSION}`,
+  `./js/app.js?v=${CACHE_VERSION}`,
+  `./js/offline.js?v=${CACHE_VERSION}`,
 ];
 
 const scope = new URL(self.registration.scope);

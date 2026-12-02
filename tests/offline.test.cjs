@@ -16,7 +16,7 @@ test("manifesto PWA, ícones PNG e registro do service worker", () => {
   assert.equal(manifest.display, "standalone");
   assert.match(html, /rel="manifest" href="manifest\.webmanifest"/);
   assert.match(html, /id="offline-status"/);
-  assert.match(html, /src="js\/offline\.js"/);
+  assert.match(html, /src="js\/offline\.js\?v=\d+"/);
 
   for (const size of [192, 512]) {
     const icon = fs.readFileSync(path.join(dist, "icons", `icon-${size}.png`));
@@ -92,6 +92,7 @@ test("precaching completo, abertura offline, atualização online e isolamento d
   const html = read("index.html");
   const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map(match => match[1]);
   const stylesheet = html.match(/rel="stylesheet" href="([^"]+)"/)[1];
+  const app = scripts.find(file => file.startsWith("js/app.js"));
   const consultation = scripts.find(file => file.startsWith("js/consult.js"));
   assert.match(stylesheet, /\?v=\d+$/);
   assert.match(consultation, /\?v=\d+$/);
@@ -113,8 +114,8 @@ test("precaching completo, abertura offline, atualização online e isolamento d
   online = false;
   const homepage = await request(origin, "navigate");
   assert.equal(homepage.body, "cache:");
-  const script = await request(origin + "js/app.js");
-  assert.equal(script.body, "cache:js/app.js");
+  const script = await request(origin + app);
+  assert.equal(script.body, "cache:" + app);
   assert.equal((await request(origin + stylesheet)).body, "cache:" + stylesheet);
   assert.equal((await request(origin + consultation)).body, "cache:" + consultation);
   assert.equal((await request(origin + "?refresh=1", "navigate")).body, "cache:");
@@ -123,10 +124,10 @@ test("precaching completo, abertura offline, atualização online e isolamento d
   online = true;
   const updatedHomepage = await request(origin, "navigate");
   assert.equal(updatedHomepage.body, "online:/fazenda-santa-elfrides/");
-  const updated = await request(origin + "js/app.js");
+  const updated = await request(origin + app);
   assert.equal(updated.body, "online:/fazenda-santa-elfrides/js/app.js");
   online = false;
-  const fallback = await request(origin + "js/app.js");
+  const fallback = await request(origin + app);
   assert.equal(fallback.body, updated.body);
 
   assert.equal(await request("https://outro-site.test/arquivo.js"), null);

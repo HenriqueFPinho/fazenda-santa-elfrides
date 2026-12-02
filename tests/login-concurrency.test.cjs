@@ -15,7 +15,7 @@ test('resultado de login antigo não substitui tentativa mais recente', async ()
     signedIn: false, currentRole: null, editUnlocked: false, LOGIN_HASHES: {admin: 'correct'},
     document: {querySelectorAll: () => [], body: {classList: {add() {}, remove() {}}}},
     localStorage: {setItem() {}}, hash: () => new Promise(resolve => pending.push(resolve)),
-    validateBackup() {}, normalizeLotNumbers: data => data, render() {}, toast() {}
+    validateBackup: data => data, render() {}, toast() {}
   });
   vm.runInContext(fs.readFileSync(__dirname + '/../dist/js/app.js', 'utf8'), context);
   node('#login-user').value = 'admin';

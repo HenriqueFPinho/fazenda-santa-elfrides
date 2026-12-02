@@ -13,7 +13,7 @@ function sessionRows() {
     : '<div class="empty"><i>▦</i>Nenhum registro nesta sessão.<p>Os animais pesados aparecerão aqui.</p></div>';
   if ($("#finish"))
     $("#finish").onclick = () => {
-      modal(
+      const summary =
         "<h2>Resumo da sessão</h2>" +
           db.session
             .map(
@@ -21,17 +21,17 @@ function sessionRows() {
                 `<div class="row"><b>${esc(r.id)}</b><span>${r.kg} kg · ${date(r.day)}</span></div>`,
             )
             .join("") +
-          '<p>Todos os registros foram salvos no aparelho.</p><button onclick="window.print()">Imprimir / salvar PDF</button>',
-      );
+          '<p>Todos os registros foram salvos no aparelho.</p><button onclick="window.print()">Imprimir / salvar PDF</button>';
       const previous = db;
       db = {...db, session: []};
       delete db.sessionVaccine;
-      try { save(); } catch {
+      try { save(); } catch (error) {
         db = previous;
-        toast("Não foi possível finalizar a sessão. Tente novamente.");
+        toast(storageWriteMessage(error, "Não foi possível finalizar a sessão. Tente novamente."));
         return;
       }
       render();
+      modal(summary);
     };
 }
 
@@ -66,7 +66,7 @@ function tagProblem(animal) {
   const creating = $("#new-animal").checked;
   if (!color) return "Selecione a cor do brinco.";
 
-  if (color && !TAG_COLORS.includes(color)) return "Selecione uma cor válida.";
+  if (!TAG_COLORS.includes(color)) return "Selecione uma cor válida.";
   if (!creating && (!animal || (animal.tagColor && animal.tagColor !== color))) return "Animal não possui registro com este brinco e esta cor.";
   return "";
 }
@@ -101,9 +101,7 @@ async function submit(e) {
   const values = profileEditingActive()
       ? Object.fromEntries(visibleProfileKeys().map((k) => [k, $("#" + k).value]))
       : {};
-  const updates = profileEditingActive()
-    ? profileUpdates(existing, values, editUnlocked)
-    : {};
+  const updates = profileUpdates(existing, values, editUnlocked);
   const check = creating ? duplicateCheck(id, color, values) : {};
   if (check.field) {
     toast("⚠️ Informe " + check.label + " para diferenciar este animal.");
@@ -130,13 +128,12 @@ async function submit(e) {
         next: $("#next").value,
       }
     : null;
-  if (bathed && !validDate(day)) return toast("Informe uma data válida para o banho.");
   if (hasInfo(updates.entryPriceKg) && (!Number.isFinite(Number(updates.entryPriceKg)) || Number(updates.entryPriceKg) < 0)) return toast("Informe um preço por quilo de entrada válido.");
   if (v && (!v.name || !validDate(v.day) || (v.next && !validDate(v.next))))
     return toast("Informe a vacina e a data de aplicação.");
   if (v && v.next && v.next < v.day)
-    return toast("A próxima dose deve ser posterior à aplicação.");
-  if (kg === null && !v && !Object.keys(updates).length && (existing?.tagColor || !color))
+    return toast("A próxima dose não pode ser anterior à aplicação.");
+  if (kg === null && !v && !Object.keys(updates).length && existing?.tagColor)
     return toast("Preencha pelo menos uma informação nova ou alterada.");
   const originalTab = tab;
   if (!(await confirmRecord(id, kg, day, check.identical))) return;
@@ -159,21 +156,22 @@ async function submit(e) {
     };
     db.animals.push(a);
   }
-  if (color && !a.tagColor) a.tagColor = color;
-  if (profileEditingActive()) Object.assign(a, updates);
+  if (!a.tagColor) a.tagColor = color;
+  Object.assign(a, updates);
   if (kg !== null) a.weights.push({ kg, day, time: new Date().toISOString() });
   if (v) a.vaccines.push(v);
   if (bathed) (a.baths ||= []).push({day});
   if (tab === "sessao") db.session.push({ id: a.id, kg, day });
   try {
     save();
-    render();
-    toast("Registro salvo neste aparelho.");
-    $("#brinco").focus();
-  } catch {
+  } catch (error) {
     db = JSON.parse(before);
-    toast("Não foi possível salvar. Tente novamente.");
+    toast(storageWriteMessage(error, "Não foi possível salvar. Tente novamente."));
+    return;
   }
+  render();
+  toast("Registro salvo neste aparelho.");
+  $("#brinco").focus();
 }
 
 function confirmRecord(id, kg, day, identical = false) {

@@ -102,7 +102,10 @@ function render() {
       if ($("#day").value) {
         const previous = db.lastWeighingDay;
         db.lastWeighingDay = $("#day").value;
-        try { save(); } catch { db.lastWeighingDay = previous; toast("Não foi possível salvar a data."); }
+        try { save(); } catch (error) {
+          db.lastWeighingDay = previous;
+          toast(storageWriteMessage(error, "Não foi possível salvar a data."));
+        }
       }
     };
   }
@@ -131,7 +134,10 @@ function render() {
       } else {
         delete db.sessionVaccine;
       }
-      try { save(); } catch { db.sessionVaccine = previous; toast("Não foi possível salvar a preferência da vacina."); }
+      try { save(); } catch (error) {
+        db.sessionVaccine = previous;
+        toast(storageWriteMessage(error, "Não foi possível salvar a preferência da vacina."));
+      }
     };
     $("#repeat-vaccine").onchange = rememberVaccine;
     for (const id of ["vname", "next"]) {
@@ -211,7 +217,6 @@ function render() {
       $("#complete-option").hidden = !visibleProfileKeys().some(k => !hasInfo(a?.[k]));
       $("#complete-profile").checked = false;
       $("#profile-fields").hidden = true;
-      if (!a && candidates.length) $("#complete-profile").disabled = true;
       if (!a) { $("#complete-profile").checked = true; $("#profile-fields").hidden = false; }
       $("#complete-profile").onchange = () => {
         $("#profile-fields").hidden = !$("#complete-profile").checked;
@@ -230,7 +235,7 @@ function render() {
     (tab === "sessao" ? $("#weight") : $("#age")).focus();
   };
   $("#brinco").onkeydown = (e) => {
-    if (e.key === "Enter") {
+    if (e.key === "Enter" && !e.isComposing) {
       e.preventDefault();
       $("#verify").click();
     }

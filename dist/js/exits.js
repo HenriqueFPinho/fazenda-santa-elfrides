@@ -50,7 +50,7 @@ async function openExit(a, draft = a.exit || {}) {
       return;
     }
     if (!canManageAnimal()) return;
-  if (a.exit && !editUnlocked) {
+    if (a.exit && !editUnlocked) {
       const allowed = await authorize();
       if (!allowed) {
         openExit(a, value);
@@ -61,15 +61,16 @@ async function openExit(a, draft = a.exit || {}) {
     a.exit = value;
     try {
       save();
-      $("#modal").close();
-      lookup(a);
-      toast("Saída registrada.");
-    } catch {
+    } catch (error) {
       a.exit = old;
       openExit(a, value);
       $("#exit-error").textContent =
-        "Não foi possível salvar. Tente novamente.";
+        storageWriteMessage(error, "Não foi possível salvar. Tente novamente.");
+      return;
     }
+    $("#modal").close();
+    lookup(a);
+    toast("Saída registrada.");
   };
 }
 
@@ -86,12 +87,13 @@ async function removeExit(a) {
     delete a.exit;
     try {
       save();
-      $("#modal").close();
-      lookup(a);
-      toast("Registro de saída excluído.");
-    } catch {
+    } catch (error) {
       a.exit = previous;
-      toast("Não foi possível excluir a saída. Tente novamente.");
+      toast(storageWriteMessage(error, "Não foi possível excluir a saída. Tente novamente."));
+      return;
     }
+    $("#modal").close();
+    lookup(a);
+    toast("Registro de saída excluído.");
   };
 }

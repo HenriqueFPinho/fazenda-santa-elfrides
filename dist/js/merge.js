@@ -31,37 +31,29 @@ function mergePlan(first, second, choices) {
   for (const kind of ["weights","vaccines"]) {
     merged[kind] = [];
     const weight = kind === "weights";
-    const key = r => weight ? String(Number(r.kg)) : JSON.stringify([r.name.trim().toLocaleLowerCase("pt-BR"),r.next || ""]);
+    const key = r => weight ? String(r.kg) : r.next || "";
     const describe = r => weight ? r.kg+" kg" : r.name+" · Próxima dose: "+(r.next ? date(r.next) : "não informada");
-    const days = new Map();
+    const records = new Map();
     for (const [side, animal] of [first,second].entries()) {
       for (const row of animal[kind]) {
-        if (!days.has(row.day)) days.set(row.day,[[],[]]);
-        days.get(row.day)[side].push(row);
+        const group = weight ? row.day : row.day + "/" + row.name.trim().toLocaleLowerCase("pt-BR");
+        if (!records.has(group)) records.set(group, [[], []]);
+        records.get(group)[side].push(row);
       }
     }
-    for (const [day, groups] of days) {
-      const knownDates = new Map();
-      const vaccineName = row => row.name.trim().toLocaleLowerCase("pt-BR");
-      if (!weight) {
-        for (const row of groups.flat()) {
-          if (!row.next) continue;
-          const name = vaccineName(row);
-          if (!knownDates.has(name)) knownDates.set(name,new Set());
-          knownDates.get(name).add(row.next);
-        }
-      }
-      const [a,b] = groups.map(rows=>unique(rows.map(row=>{
-        if (weight || row.next) return row;
-        const dates = knownDates.get(vaccineName(row));
-        return dates?.size === 1 ? {...row,next:[...dates][0]} : row;
-      }),key));
+    for (const [group, sides] of records) {
+      const knownDates = new Set(sides.flat().map(row => row.next).filter(Boolean));
+      const next = !weight && knownDates.size === 1 ? knownDates.values().next().value : "";
+      const [a,b] = sides.map(rows => unique(rows.map(row =>
+        next && !row.next ? {...row, next} : row,
+      ), key));
       const keysA = new Set(a.map(key)), keysB = new Set(b.map(key));
       const left = a.filter(r=>!keysB.has(key(r))), right = b.filter(r=>!keysA.has(key(r)));
       const common = a.filter(r=>keysB.has(key(r)));
       if (a.length && b.length && (left.length || right.length)) {
         const pair = [left,right];
-        const keep = choose(kind+day,(weight ? "Pesagem" : "Vacinação")+" de "+date(day),pair,
+        const title = (weight ? "Pesagem" : a[0].name) + " de " + date(a[0].day);
+        const keep = choose(kind+group,title,pair,
           [a,b].map(rows=>rows.map(describe).join(" / ")));
         merged[kind].push(...common,...keep);
       } else merged[kind].push(...common,...left,...right);

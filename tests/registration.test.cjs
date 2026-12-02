@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const nodes={};const node=s=>nodes[s]||={value:'',checked:false,dataset:{},focus(){}};
-let stored,fail=false,message='';
-const ctx=vm.createContext({localStorage:{getItem:()=>null,setItem:(k,v)=>{if(fail)throw Error('Quota');stored=v;}},document:{querySelector:node},crypto:require('node:crypto').webcrypto,TextEncoder});
+let stored=null,fail=false,message='';
+const ctx=vm.createContext({localStorage:{getItem:()=>stored,setItem:(k,v)=>{if(fail)throw Error('Quota');stored=v;}},document:{querySelector:node},crypto:require('node:crypto').webcrypto,TextEncoder});
 for(const f of ['config','utils','rules','lots','ui','records','auth'])vm.runInContext(fs.readFileSync(`${__dirname}/../dist/js/${f}.js`,'utf8'),ctx);
 const run=s=>vm.runInContext(s,ctx);
 run("signedIn=true;currentRole='operador'");

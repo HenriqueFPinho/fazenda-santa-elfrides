@@ -154,13 +154,14 @@ function confirmDeleteAnimal(a) {
     db = withoutAnimal(db, a.id);
     try {
       save();
-      $("#modal").close();
-      lookup();
-      toast("Animal e todos os seus registros excluídos.");
-    } catch {
+    } catch (error) {
       db = previous;
-      toast("Não foi possível excluir. Tente novamente.");
+      toast(storageWriteMessage(error, "Não foi possível excluir. Tente novamente."));
+      return;
     }
+    $("#modal").close();
+    lookup();
+    toast("Animal e todos os seus registros excluídos.");
   };
 }
 
