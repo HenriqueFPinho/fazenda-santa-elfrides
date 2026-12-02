@@ -30,9 +30,12 @@ test('desenha o peso na horizontal e datas com intervalos proporcionais na verti
   assert.ok(first.x < third.x && third.x < second.x);
   assert.ok(first.y > second.y && second.y > third.y);
   assert.equal(second.y - third.y, 2 * (first.y - second.y));
-  assert.match(markup, /Data \(Y\)/);
-  assert.match(markup, /Peso em kg \(X\)/);
+  assert.match(markup, />Data<\/text>/);
+  assert.match(markup, />Peso em Kilos<\/text>/);
   assert.match(markup, /<polyline class="chart-history"/);
+  assert.doesNotMatch(markup, /chart-grid/);
+  const guides = [...markup.matchAll(/<path class="chart-guide" d="M89,([^H]+)H([^V]+)V211"\/>/g)];
+  assert.deepEqual(guides.map(([, y, x]) => ({x: Number(x), y: Number(y)})), [first, second, third]);
   assert.match(markup, /04\/06\/2026 · 167,5 kg/);
 });
 

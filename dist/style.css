@@ -220,7 +220,12 @@ dialog {
   fill: currentColor;
   font-weight: 600;
 }
-.chart-grid { stroke: #454545; }
+.chart-guide {
+  fill: none;
+  stroke: #818181;
+  stroke-dasharray: 1 4;
+  stroke-linecap: round;
+}
 .chart-axes {
   fill: none;
   stroke: #909090;
@@ -229,8 +234,7 @@ dialog {
   fill: none;
   stroke: #a5c481;
   stroke-width: 2;
-  stroke-dasharray: 1 5;
-  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .chart [data-weight-point] { cursor: pointer; }
 .chart-point {

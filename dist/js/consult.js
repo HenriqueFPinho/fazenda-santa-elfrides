@@ -22,25 +22,29 @@ function weightChart(weights) {
   const dateTicks = Array.from({length: intervals + 1}, (_, i) =>
     firstDay + (intervals ? Math.round(i * dayRange / intervals) : 0),
   );
-  const gridY = dateTicks.map(day => {
+  const dateLabels = dateTicks.map(day => {
     const label = date(new Date(day * millisecondsPerDay).toISOString().slice(0, 10));
-    return `<path class="chart-grid" d="M${left},${y(day)}H${right}"/><text x="${left - 9}" y="${y(day)}" text-anchor="end" dominant-baseline="middle">${label}</text>`;
+    return `<text x="${left - 9}" y="${y(day)}" text-anchor="end" dominant-baseline="middle">${label}</text>`;
   }).join("");
-  const gridX = Array.from({length: maxTick - minTick + 1}, (_, i) => {
+  const weightLabels = Array.from({length: maxTick - minTick + 1}, (_, i) => {
     const kg = (minTick + i) * kgStep;
-    return `<path class="chart-grid" d="M${x(kg)},${top}V${bottom}"/><text x="${x(kg)}" y="${bottom + 20}" text-anchor="middle">${number.format(kg)}</text>`;
+    return `<text x="${x(kg)}" y="${bottom + 20}" text-anchor="middle">${number.format(kg)}</text>`;
   }).join("");
   const points = weights.map(({kg}, i) => ({x: x(kg), y: y(days[i])}));
+  const guides = points.map(point =>
+    `<path class="chart-guide" d="M${left},${point.y}H${point.x}V${bottom}"/>`,
+  ).join("");
   const line = points.map(point => `${point.x},${point.y}`).join(" ");
   const markers = points.map((point, i) => `<g data-weight-point="${i}" transform="translate(${point.x},${point.y})" role="button" tabindex="0" aria-label="${weightChartLabel(weights[i])}"><circle r="13" fill="transparent"/><circle class="chart-point" r="4.5"/></g>`).join("");
 
   return `<div class="weight-chart">
     <svg class="chart" viewBox="0 0 400 258" role="group" aria-label="Evolução das pesagens. Peso no eixo horizontal e data no eixo vertical.">
       <g aria-hidden="true">
-        ${gridX}${gridY}
+        ${dateLabels}${weightLabels}
+        ${guides}
         <path class="chart-axes" d="M${left},${top}V${bottom}H${right}"/>
-        <text class="chart-axis-label" x="${left - 9}" y="16" text-anchor="end">Data (Y)</text>
-        <text class="chart-axis-label" x="${(left + right) / 2}" y="252" text-anchor="middle">Peso em kg (X)</text>
+        <text class="chart-axis-label" x="${left - 9}" y="16" text-anchor="end">Data</text>
+        <text class="chart-axis-label" x="${(left + right) / 2}" y="252" text-anchor="middle">Peso em Kilos</text>
         ${points.length > 1 ? `<polyline class="chart-history" points="${line}"/>` : ""}
       </g>
       ${markers}
