@@ -1,5 +1,58 @@
 // Consulta e administração da ficha
 
+function weightChart(weights) {
+  if (!weights.length) return "";
+
+  const left = 89, right = 365, top = 34, bottom = 211;
+  const millisecondsPerDay = 86400000;
+  const days = weights.map(record => Date.parse(record.day + "T00:00:00Z") / millisecondsPerDay);
+  const firstDay = days[0], dayRange = days.at(-1) - firstDay;
+  const minKg = weights.reduce((lowest, {kg}) => Math.min(lowest, kg), weights[0].kg);
+  const maxKg = weights.reduce((highest, {kg}) => Math.max(highest, kg), weights[0].kg);
+  const constantWeight = minKg === maxKg;
+  const targetStep = Math.max((maxKg - minKg || maxKg * 0.2) / 4, 0.01);
+  const magnitude = 10 ** Math.floor(Math.log10(targetStep));
+  const kgStep = magnitude * [1, 2, 5, 10].find(step => step >= targetStep / magnitude);
+  const minTick = Math.max(0, Math.floor(minKg / kgStep) - (constantWeight ? 2 : 0));
+  const maxTick = Math.ceil(maxKg / kgStep) + (constantWeight ? 2 : 0);
+  const x = kg => left + (kg / kgStep - minTick) / (maxTick - minTick) * (right - left);
+  const y = day => dayRange ? bottom - (day - firstDay) / dayRange * (bottom - top) : (top + bottom) / 2;
+  const number = new Intl.NumberFormat("pt-BR", {maximumFractionDigits: 2});
+  const intervals = Math.min(dayRange, 5);
+  const dateTicks = Array.from({length: intervals + 1}, (_, i) =>
+    firstDay + (intervals ? Math.round(i * dayRange / intervals) : 0),
+  );
+  const gridY = dateTicks.map(day => {
+    const label = date(new Date(day * millisecondsPerDay).toISOString().slice(0, 10));
+    return `<path class="chart-grid" d="M${left},${y(day)}H${right}"/><text x="${left - 9}" y="${y(day)}" text-anchor="end" dominant-baseline="middle">${label}</text>`;
+  }).join("");
+  const gridX = Array.from({length: maxTick - minTick + 1}, (_, i) => {
+    const kg = (minTick + i) * kgStep;
+    return `<path class="chart-grid" d="M${x(kg)},${top}V${bottom}"/><text x="${x(kg)}" y="${bottom + 20}" text-anchor="middle">${number.format(kg)}</text>`;
+  }).join("");
+  const points = weights.map(({kg}, i) => ({x: x(kg), y: y(days[i])}));
+  const line = points.map(point => `${point.x},${point.y}`).join(" ");
+  const markers = points.map((point, i) => `<g data-weight-point="${i}" transform="translate(${point.x},${point.y})" role="button" tabindex="0" aria-label="${weightChartLabel(weights[i])}"><circle r="13" fill="transparent"/><circle class="chart-point" r="4.5"/></g>`).join("");
+
+  return `<div class="weight-chart">
+    <svg class="chart" viewBox="0 0 400 258" role="group" aria-label="Evolução das pesagens. Peso no eixo horizontal e data no eixo vertical.">
+      <g aria-hidden="true">
+        ${gridX}${gridY}
+        <path class="chart-axes" d="M${left},${top}V${bottom}H${right}"/>
+        <text class="chart-axis-label" x="${left - 9}" y="16" text-anchor="end">Data (Y)</text>
+        <text class="chart-axis-label" x="${(left + right) / 2}" y="252" text-anchor="middle">Peso em kg (X)</text>
+        ${points.length > 1 ? `<polyline class="chart-history" points="${line}"/>` : ""}
+      </g>
+      ${markers}
+    </svg>
+    <p class="chart-reading" id="weight-chart-reading" role="status">${weightChartLabel(weights.at(-1))}</p>
+  </div>`;
+}
+
+function weightChartLabel({day, kg}) {
+  return `${date(day)} · ${kg.toLocaleString("pt-BR", {maximumFractionDigits: 20})} kg`;
+}
+
 function lookup(selected) {
   const search = $("#search");
   const color = $("#search-color");
@@ -27,10 +80,22 @@ function lookup(selected) {
   }
   result.className = "";
   const w = sort(a);
-  const minimum = w.reduce((min, point) => Math.min(min, point.kg), Infinity);
-  const maximum = w.reduce((max, point) => Math.max(max, point.kg), -Infinity);
   result.innerHTML =
-    `<div class="row"><h2>Brinco ${esc(a.id)}</h2><span class="pill">${esc(cat(a))}</span></div><p>${esc(a.breed || "Raça não informada")} · Idade: ${esc(hasInfo(a.age) ? a.age : "não informada")} ${hasInfo(a.age) ? "meses" : ""} · Entrada: ${date(a.arrival)}</p>${entryDetails(a)}${exitSummary(a.exit)}${movementHistory(a)}${bathHistory(a)}<div class="grid"><div><h3>Histórico de pesagens</h3>${w.length > 1 ? `<svg class="chart" viewBox="0 0 400 120" role="img" aria-label="Evolução do peso"><polyline fill="none" stroke="#6e8d4e" stroke-width="3" points="${w.map((p, i) => `${10 + (i * 380) / (w.length - 1)},${100 - ((p.kg - minimum) * 80) / (maximum - minimum || 1)}`).join(" ")}"/></svg>` : ""}${w.map((r, i) => `<div class="row"><span>${date(r.day)}</span><b>${r.kg} kg</b><span>${i ? (r.kg - w[i - 1].kg).toFixed(1) + " kg" : "Primeiro registro"}</span></div>`).join("")}<h3>Comparar duas pesagens</h3><div class="fields"><select id="c1">${w.map((r, i) => `<option value="${i}">${date(r.day)} · ${r.kg} kg</option>`).join("")}</select><select id="c2">${w.map((r, i) => `<option value="${i}" ${i === w.length - 1 ? "selected" : ""}>${date(r.day)} · ${r.kg} kg</option>`).join("")}</select></div><p id="difference"></p></div><div><h3>Vacinas e próximas doses</h3>${a.vaccines.length ? a.vaccines.map((v) => `<div class="row"><span><b>${esc(v.name)}</b><br><span class="muted">Aplicação: ${date(v.day)}<br>Próxima: ${date(v.next)}</span></span>${vaccinationBadge(v.next)}</div>`).join("") : "<p>Sem informação de vacinação.</p>"}</div></div><div class="actions">${canManageAnimal() && !a.exit ? '<button id="exit">Registrar saída</button>' : ""}<button id="export-excel">Exportar Excel</button></div>${animalAdminActions()}`;
+    `<div class="row"><h2>Brinco ${esc(a.id)}</h2><span class="pill">${esc(cat(a))}</span></div><p>${esc(a.breed || "Raça não informada")} · Idade: ${esc(hasInfo(a.age) ? a.age : "não informada")} ${hasInfo(a.age) ? "meses" : ""} · Entrada: ${date(a.arrival)}</p>${entryDetails(a)}${exitSummary(a.exit)}${movementHistory(a)}${bathHistory(a)}<div class="grid"><div><h3>Histórico de pesagens</h3>${weightChart(w)}${w.map((r, i) => `<div class="row"><span>${date(r.day)}</span><b>${r.kg} kg</b><span>${i ? (r.kg - w[i - 1].kg).toFixed(1) + " kg" : "Primeiro registro"}</span></div>`).join("")}<h3>Comparar duas pesagens</h3><div class="fields"><select id="c1">${w.map((r, i) => `<option value="${i}">${date(r.day)} · ${r.kg} kg</option>`).join("")}</select><select id="c2">${w.map((r, i) => `<option value="${i}" ${i === w.length - 1 ? "selected" : ""}>${date(r.day)} · ${r.kg} kg</option>`).join("")}</select></div><p id="difference"></p></div><div><h3>Vacinas e próximas doses</h3>${a.vaccines.length ? a.vaccines.map((v) => `<div class="row"><span><b>${esc(v.name)}</b><br><span class="muted">Aplicação: ${date(v.day)}<br>Próxima: ${date(v.next)}</span></span>${vaccinationBadge(v.next)}</div>`).join("") : "<p>Sem informação de vacinação.</p>"}</div></div><div class="actions">${canManageAnimal() && !a.exit ? '<button id="exit">Registrar saída</button>' : ""}<button id="export-excel">Exportar Excel</button></div>${animalAdminActions()}`;
+  if (w.length) {
+    const reading = $("#weight-chart-reading");
+    result.querySelectorAll("[data-weight-point]").forEach(point => {
+      const showReading = () => {
+        reading.textContent = weightChartLabel(w[Number(point.dataset.weightPoint)]);
+      };
+      point.onpointerenter = point.onfocus = point.onclick = showReading;
+      point.onkeydown = event => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        showReading();
+      };
+    });
+  }
   const compare = () =>
     ($("#difference").textContent = w.length
       ? `Variação: ${(w[$("#c2").value].kg - w[$("#c1").value].kg).toFixed(1)} kg`
