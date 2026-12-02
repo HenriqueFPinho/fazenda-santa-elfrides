@@ -94,6 +94,28 @@ function bathHistory(animal) {
 }
 
 const TAG_COLORS = ["Vermelho", "Azul", "Amarelo", "Laranja", "Verde", "Outro"];
+const NO_TAG_COLOR = "sem-cor";
+
+function tagColorValue(animal) {
+  return animal.tagColor || NO_TAG_COLOR;
+}
+
+function tagColorChoices(candidates, creating = false) {
+  if (candidates.length > 1) return [...new Set(candidates.map(tagColorValue))];
+  // Ao criar a segunda ficha com o mesmo número, uma cor diferente pode identificá-la.
+  return creating && candidates.length === 1 ? TAG_COLORS : [];
+}
+
+function updateTagColorSelect(select, choices, selected = "") {
+  select.disabled = !choices.length;
+  const colors = [...new Set([...choices, ...TAG_COLORS])];
+  const placeholder = choices.length ? "Selecione a cor" : "Cor não necessária";
+  select.innerHTML = `<option value="" disabled>${placeholder}</option>` + colors.map(color =>
+    `<option value="${esc(color)}"${choices.includes(color) ? "" : " disabled"}>${color === NO_TAG_COLOR ? "Sem cor registrada" : esc(color)}</option>`,
+  ).join("");
+  select.value = choices.includes(selected) ? selected : "";
+}
+
 const AGE_RANGES = ['0 a 12', '13 a 24', '25 a 36', '37+'];
 const BREEDS = ['Angus preto', 'Angus vermelho', 'Hereford', 'Braford', 'Brangus', 'Charolês', 'Devon', 'Outros'];
 function ageMinimum(value) { return Number(String(value).split(' ')[0].replace('+', '')); }

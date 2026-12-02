@@ -6,7 +6,7 @@ for(const f of ['config','utils','rules','lots','ui','records','auth'])vm.runInC
 const run=s=>vm.runInContext(s,ctx);
 run("signedIn=true;currentRole='operador'");
 ctx.render=()=>{};ctx.stats=()=>{};ctx.toast=s=>message=s;ctx.confirmRecord=async()=>true;ctx.showDepartedMessage=()=>{message='blocked'};
-function fields(id,weight,day='2026-11-07'){node('#brinco').value=id;node('#brinco').dataset.verified=id;node('#brinco').dataset.color='Verde';node('#tag-color').value='Verde';node('#new-animal').checked=!run('find('+JSON.stringify(id)+')');node('#weight').value=weight;node('#day').value=day;node('#vaccinated').checked=false;for(const k of ['age','breed','sex','arrival','origin','from','entryPriceKg','lot'])node('#'+k).value='';}
+function fields(id,weight,day='2026-11-07'){node('#brinco').value=id;node('#brinco').dataset.verified=id;node('#brinco').dataset.color='';node('#tag-color').value='';node('#new-animal').checked=!run('find('+JSON.stringify(id)+')');node('#weight').value=weight;node('#day').value=day;node('#vaccinated').checked=false;for(const k of ['age','breed','sex','arrival','origin','from','entryPriceKg','lot'])node('#'+k).value='';}
 (async()=>{
 assert.equal(await run("hash('1234').then(h=>h===LOGIN_HASH)"),true);
 assert.equal(await run("hash('220405').then(h=>h===SECURITY_HASH)"),true);
@@ -27,5 +27,17 @@ assert.equal(run("find('LOTE-FECHADO')"),undefined);
 assert.match(message,/lote já recebeu uma saída/);
 run("tab='sessao'");
 ctx.confirmRecord=async()=>false;fields('CANCELADO','200');await run('submit({preventDefault(){}})');assert.equal(run("find('CANCELADO')"),undefined);
+assert.equal(run("find('NOVO').tagColor"),undefined);
+ctx.confirmRecord=async()=>true;
+run("db.animals.push({id:'REP',tagNumber:'REP',tagColor:'Azul',weights:[],vaccines:[]},{id:'REP [2]',tagNumber:'REP',tagColor:'Verde',weights:[],vaccines:[]})");
+fields('REP','260');
+node('#brinco').dataset.recordId='REP [2]';
+node('#brinco').dataset.color=node('#tag-color').value='Azul';
+await run('submit({preventDefault(){}})');
+assert.equal(run("find('REP [2]').weights.length"),0);
+node('#brinco').dataset.color=node('#tag-color').value='Verde';
+await run('submit({preventDefault(){}})');
+assert.equal(run("find('REP [2]').weights[0].kg"),260);
+assert.equal(run("find('REP').weights.length"),0);
 console.log('PASS registros: senha, cadastro parcial, idade zero, peso, vacina, sessão, cancelamento, bloqueio, autorização e rollback.');
 })().catch(e=>{console.error(e);process.exitCode=1});

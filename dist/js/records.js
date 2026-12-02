@@ -44,7 +44,7 @@ function refreshProfileLocks() {
   ))
     if (!["brinco","tag-color","new-animal","pick-lot","pick-animal"].includes(el.id)) el.disabled = blocked;
   $("#vfields").querySelectorAll("input").forEach(input => input.disabled = blocked || !$("#vaccinated").checked);
-  if (tab === "sessao" && $("#new-animal").checked && animalsWithTag($("#brinco").value).some(a=>a.tagColor === $("#tag-color").value))
+  if (tab === "sessao" && $("#new-animal").checked && animalsWithTag($("#brinco").value).some(a => tagColorValue(a) === $("#tag-color").value))
     $("#complete-profile").disabled = true;
   if (blocked) return;
   if (tab === "sessao") $("#origin-field").hidden = !$("#new-animal").checked;
@@ -61,18 +61,15 @@ function refreshProfileLocks() {
   }
 }
 
-function tagProblem(animal) {
-  const color = $("#tag-color").value;
-  const creating = $("#new-animal").checked;
-  if (!color) return "Selecione a cor do brinco.";
-
-  if (!TAG_COLORS.includes(color)) return "Selecione uma cor válida.";
-  if (!creating && (!animal || (animal.tagColor && animal.tagColor !== color))) return "Animal não possui registro com este brinco e esta cor.";
+function tagProblem(animal, choices, color, creating) {
+  if (choices.length && !choices.includes(color)) return "Selecione uma cor de brinco disponível.";
+  if (!choices.length && color) return "Verifique o número do brinco novamente.";
+  if (!creating && !animal) return "Brinco não cadastrado. Marque Novo cadastro para registrar.";
   return "";
 }
 
 function duplicateCheck(tag, color, values) {
-  let matches = animalsWithTag(tag).filter(a => a.tagColor === color);
+  let matches = animalsWithTag(tag).filter(a => tagColorValue(a) === color);
   for (const [field,label] of [["breed","Raça"],["sex","Sexo"],["origin","Origem"]]) {
     if (!matches.length) break;
     if (!values[field]) return {field,label};
@@ -88,9 +85,15 @@ async function submit(e) {
     return toast("Verifique o brinco antes de registrar.");
   const color = $("#tag-color").value;
   const creating = $("#new-animal").checked;
-  const selectedId = $("#brinco").dataset.recordId || id;
+  const recordId = $("#brinco").dataset.recordId;
+  const selectedId = recordId || id;
   const existing = creating ? undefined : find(selectedId);
-  if (color !== $("#brinco").dataset.color || tagProblem(existing)) return toast("Verifique o brinco e a cor antes de registrar.");
+  const candidates = animalsWithTag(id);
+  const choices = tagColorChoices(candidates, creating);
+  const verifiedAnimalMatches = candidates.includes(existing) && (!choices.length || tagColorValue(existing) === color);
+  if ((!creating && !verifiedAnimalMatches) || color !== $("#brinco").dataset.color ||
+      tagProblem(existing, choices, color, creating))
+    return toast("Verifique o brinco antes de registrar.");
   if (registrationBlocked(existing, editUnlocked)) return showDepartedMessage();
   const weightText = tab === "sessao" ? $("#weight").value.trim() : "",
     kg = weightText === "" ? null : Number(weightText),
@@ -133,11 +136,11 @@ async function submit(e) {
     return toast("Informe a vacina e a data de aplicação.");
   if (v && v.next && v.next < v.day)
     return toast("A próxima dose não pode ser anterior à aplicação.");
-  if (kg === null && !v && !Object.keys(updates).length && existing?.tagColor)
+  if (kg === null && !v && !Object.keys(updates).length && existing)
     return toast("Preencha pelo menos uma informação nova ou alterada.");
   const originalTab = tab;
   if (!(await confirmRecord(id, kg, day, check.identical))) return;
-  if (tab !== originalTab || (!creating && find(selectedId) !== existing) || creating !== $("#new-animal").checked || $("#brinco").dataset.verified !== id || $("#tag-color").value !== color || tagProblem(existing)) return;
+  if (tab !== originalTab || (!creating && find(selectedId) !== existing) || creating !== $("#new-animal").checked || $("#brinco").dataset.verified !== id || $("#brinco").dataset.recordId !== recordId || $("#tag-color").value !== color) return;
   if (registrationBlocked(existing, editUnlocked)) return showDepartedMessage();
   const before = JSON.stringify(db);
   let a = existing;
@@ -145,6 +148,7 @@ async function submit(e) {
     a = {
       id: newAnimalId(id),
       tagNumber: id,
+      ...(color && color !== NO_TAG_COLOR ? {tagColor: color} : {}),
       age: "",
       sex: "",
       breed: "",
@@ -156,7 +160,6 @@ async function submit(e) {
     };
     db.animals.push(a);
   }
-  if (!a.tagColor) a.tagColor = color;
   Object.assign(a, updates);
   if (kg !== null) a.weights.push({ kg, day, time: new Date().toISOString() });
   if (v) a.vaccines.push(v);

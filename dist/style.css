@@ -351,6 +351,10 @@ button:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
+#search-color option:disabled,
+#tag-color option:disabled {
+  color: #8c8c8c;
+}
 input[type="checkbox"] {
   accent-color: #a9cf83;
 }

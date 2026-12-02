@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-function consultation() {
+function consultation(tab = 'consulta') {
   const animal = (id, tagNumber, tagColor, lot) => ({
     id, tagNumber, tagColor, lot, weights: [], vaccines: [],
   });
@@ -19,33 +19,45 @@ function consultation() {
   const node = id => {
     if (!nodes.has(id)) nodes.set(id, {
       value: '',
+      checked: false,
+      dataset: {},
       focus() { this.focused = true; },
+      querySelectorAll() { return []; },
+      insertAdjacentHTML() {},
     });
     return nodes.get(id);
   };
   const context = vm.createContext({
-    db: {animals, lots: [{id: '001'}]},
-    tab: 'consulta',
-    currentRole: 'visual',
+    db: {animals, lots: [{id: '001'}], session: []},
+    tab,
+    currentRole: tab === 'consulta' ? 'visual' : 'operador',
+    editUnlocked: false,
+    PROFILE_FIELDS: ['age', 'sex', 'breed', 'arrival', 'origin', 'from', 'entryPriceKg', 'lot'],
     document: {querySelector: node, querySelectorAll: () => []},
     canManageAnimal: () => false,
   });
-  for (const file of ['utils', 'rules', 'ui', 'lots', 'consult', 'returns', 'exits']) {
+  for (const file of ['utils', 'rules', 'ui', 'lots', 'consult', 'records', 'returns', 'exits']) {
     vm.runInContext(fs.readFileSync(`${__dirname}/../dist/js/${file}.js`, 'utf8'), context);
   }
   let message, choices;
   context.toast = value => { message = value; };
   context.chooseAnimal = (matches, select) => { choices = {matches, select}; };
   vm.runInContext('render()', context);
-  const search = node('#search');
-  const color = node('#search-color');
+  const search = node(tab === 'consulta' ? '#search' : '#brinco');
+  const color = node(tab === 'consulta' ? '#search-color' : '#tag-color');
   const result = node('#result');
   function type(tag) {
     search.value = tag;
     search.oninput();
-    node('#animal-search').oninput();
+    if (tab === 'consulta') node('#animal-search').oninput();
   }
   return {node, search, color, result, type, message: () => message, choices: () => choices};
+}
+
+function colorOptions(color) {
+  return [...color.innerHTML.matchAll(/<option value="([^"]*)"([^>]*)>/g)]
+    .filter(([, value]) => value)
+    .map(([, value, attrs]) => [value, !attrs.includes('disabled')]);
 }
 
 test('consulta número único com ou sem cor cadastrada e mantém o seletor bloqueado', () => {
@@ -69,6 +81,10 @@ test('consulta números repetidos por cor e permite escolher entre fichas com a 
   const {node, color, result, type, message, choices} = consultation();
   type('B01');
   assert.equal(color.disabled, false);
+  assert.deepEqual(colorOptions(color), [
+    ['Azul', true], ['Verde', true], ['sem-cor', true],
+    ['Vermelho', false], ['Amarelo', false], ['Laranja', false], ['Outro', false],
+  ]);
   node('#searchbtn').onclick();
   assert.equal(color.focused, true);
   assert.match(message(), /Selecione a cor/);
@@ -97,4 +113,63 @@ test('abre a ficha escolhida pelo lote mesmo com número e cor repetidos', () =>
   assert.match(result.innerHTML, /Brinco B01 \[3\]/);
   assert.equal(color.value, 'Verde');
   assert.equal(choices(), undefined);
+});
+
+for (const tab of ['individual', 'sessao']) {
+  test(`${tab} verifica brincos únicos e limita as opções dos números repetidos`, () => {
+    const {node, search, color, type, choices, message} = consultation(tab);
+    assert.equal(color.disabled, true);
+    type('A01');
+    node('#verify').onclick();
+    assert.equal(search.dataset.recordId, 'A01');
+    assert.equal(color.disabled, true);
+    assert.equal(search.dataset.color, '');
+    type('A02');
+    node('#verify').onclick();
+    assert.equal(search.dataset.recordId, 'A02');
+    type('B01');
+    node('#verify').onclick();
+    assert.match(message(), /Selecione uma cor/);
+    assert.equal(search.dataset.verified, undefined);
+    assert.deepEqual(colorOptions(color).filter(([, enabled]) => enabled).map(([value]) => value),
+      ['Azul', 'Verde', 'sem-cor']);
+    color.value = 'Vermelho';
+    node('#verify').onclick();
+    assert.equal(search.dataset.verified, undefined);
+    color.value = 'Verde';
+    node('#verify').onclick();
+    assert.equal(choices().matches.length, 2);
+    choices().select(choices().matches[1]);
+    assert.equal(search.dataset.recordId, 'B01 [3]');
+    color.value = 'sem-cor';
+    color.onchange();
+    node('#verify').onclick();
+    assert.equal(search.dataset.recordId, 'B01 [4]');
+    node('#pick-lot').value = '001';
+    node('#pick-lot').onchange();
+    node('#pick-animal').value = 'B01 [3]';
+    node('#pick-animal').onchange();
+    assert.equal(search.dataset.recordId, 'B01 [3]');
+    assert.equal(search.dataset.color, 'Verde');
+  });
+}
+
+test('Novo cadastro dispensa cor em número inédito e permite diferenciar uma segunda ficha', () => {
+  const {node, search, color, type, message} = consultation('individual');
+  node('#new-animal').checked = true;
+  node('#new-animal').onchange();
+  type('NOVO');
+  node('#verify').onclick();
+  assert.equal(search.dataset.verified, 'NOVO');
+  assert.equal(color.disabled, true);
+  type('A01');
+  node('#verify').onclick();
+  assert.match(message(), /Selecione uma cor/);
+  color.value = 'Amarelo';
+  node('#verify').onclick();
+  assert.equal(search.dataset.color, 'Amarelo');
+  assert.equal(search.dataset.recordId, '');
+  type('B01');
+  assert.deepEqual(colorOptions(color).filter(([, enabled]) => enabled).map(([value]) => value),
+    ['Azul', 'Verde', 'sem-cor']);
 });

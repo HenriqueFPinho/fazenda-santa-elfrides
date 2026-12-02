@@ -63,13 +63,12 @@ function lookup(selected) {
   const result = $("#result");
   const tag = search.value.trim().toUpperCase();
   const candidates = tag ? animalsWithTag(tag) : [];
-  const needsColor = candidates.length > 1;
-  color.disabled = !needsColor;
-  if (!needsColor) color.value = "";
+  const choices = tagColorChoices(candidates);
+  const needsColor = choices.length > 0;
   const selectedAnimal = candidates.includes(selected) ? selected : null;
-  if (selectedAnimal && needsColor) color.value = selectedAnimal.tagColor || "sem-cor";
+  updateTagColorSelect(color, choices, selectedAnimal ? tagColorValue(selectedAnimal) : color.value);
   const matches = needsColor
-    ? candidates.filter(animal => (animal.tagColor || "sem-cor") === color.value)
+    ? candidates.filter(animal => tagColorValue(animal) === color.value)
     : candidates;
   if (!selectedAnimal && matches.length > 1) return chooseAnimal(matches, lookup);
   const a = selectedAnimal || matches[0];
@@ -128,9 +127,6 @@ function lookup(selected) {
           try { save(); } catch (error) { db = previous; throw error; }
           $("#modal").close();
           $("#search").value = x.tagNumber || x.id;
-          if (!x.tagColor && !$("#search-color").querySelector('option[value="sem-cor"]')) {
-            $("#search-color").add(new Option("Sem cor registrada", "sem-cor"));
-          }
           lookup(x);
         } catch (error) {
           toast(error instanceof SyntaxError ? "Dados inválidos. Revise os campos." : error.message);

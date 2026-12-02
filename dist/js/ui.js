@@ -61,14 +61,14 @@ function render() {
   }
   if (tab === "consulta") {
     $("#view").innerHTML =
-      `<div class="card"><h2>Consultar animal</h2><div id="animal-search" role="search"><div class="fields">${field("search", "Número do brinco")}<div><label for="search-color">Cor do brinco</label><select id="search-color" disabled><option value="">Selecione a cor</option>${TAG_COLORS.map(c=>`<option>${esc(c)}</option>`).join("")}${db.animals.some(a=>!a.tagColor)?'<option value="sem-cor">Sem cor registrada</option>':''}</select></div></div><div class="actions"><button type="button" class="primary" id="searchbtn">Buscar animal</button></div></div>${animalLotPicker()}<div id="result" class="empty"><i>◉</i>O histórico de cada animal, em um só lugar.</div></div>`;
-    $("#searchbtn").onclick = () => lookup();
-    $("#search").oninput = () => {
+      `<div class="card"><h2>Consultar animal</h2><div id="animal-search" role="search"><div class="fields">${field("search", "Número do brinco")}<div><label for="search-color">Cor do brinco</label><select id="search-color" disabled></select></div></div><div class="actions"><button type="button" class="primary" id="searchbtn">Buscar animal</button></div></div>${animalLotPicker()}<div id="result" class="empty"><i>◉</i>O histórico de cada animal, em um só lugar.</div></div>`;
+    const syncSearchColors = () => {
       const tag = $("#search").value.trim().toUpperCase();
-      const color = $("#search-color");
-      color.value = "";
-      color.disabled = !tag || animalsWithTag(tag).length < 2;
+      updateTagColorSelect($("#search-color"), tagColorChoices(animalsWithTag(tag)));
     };
+    syncSearchColors();
+    $("#searchbtn").onclick = () => lookup();
+    $("#search").oninput = syncSearchColors;
     $("#search").onkeydown = e => {
       if (e.key === "Enter") { e.preventDefault(); lookup(); }
     };
@@ -80,15 +80,14 @@ function render() {
     };
     bindLotPicker(member => {
       $("#search").value = member ? member.tagNumber || member.id : "";
-      $("#search-color").value = "";
-      $("#search-color").disabled = true;
+      syncSearchColors();
       $("#result").textContent = "";
       if (member) lookup(member);
     });
     return;
   }
   $("#view").innerHTML =
-    `<div class="grid ${tab === "individual" ? "individual-grid" : ""}"><form class="card" id="entry"><div class="row"><h2>${tab === "sessao" ? "Próximo animal" : "Dados do registro"}</h2>${tab === "individual" && currentRole === "tecnico" ? '<button type="button" id="merge-animals">Vincular cadastros</button>' : ""}</div>${field("brinco", "Brinco do animal")}<label for="tag-color">Cor do brinco</label><select id="tag-color"><option value="">Selecione a cor</option>${TAG_COLORS.map(c => `<option>${c}</option>`).join("")}</select><label><input type="checkbox" id="new-animal">Novo cadastro</label><button type="button" id="verify" style="margin-top:12px">Verificar brinco</button><p>Informe o brinco e clique em "Verificar brinco".</p>${animalLotPicker()}${tab === "sessao" ? `<div class="fields">${field("weight", "Peso (kg)", "number")}${field("day", "Data", "date", db.lastWeighingDay || today())}</div>` : ""}${tab === "sessao" ? '<label id="complete-option" hidden><input type="checkbox" id="complete-profile">Completar cadastro</label>' : ""}<div id="profile-fields" ${tab === "sessao" ? "hidden" : ""}>${profileFields()}</div><label><input type="checkbox" id="vaccinated">${tab === "sessao" ? "Vacinado nesta pesagem" : "Adicionar vacinação"}</label><div id="vfields" hidden>${tab === "sessao" ? '<label><input type="checkbox" id="repeat-vaccine">Aplicar na próxima pesagem</label>' : ""}${field("vname", "Nome da vacina")}<div class="fields">${tab === "individual" ? field("vday", "Data que foi realizada", "date", today()) : ""}${field("next", "Próxima dose (opcional)", "date")}</div></div>${tab === "sessao" ? '<label><input type="checkbox" id="bathed">Gado banhado</label>' : ""}<div class="actions"><button class="primary" id="save-entry" type="button">Registrar</button></div></form>${tab === "sessao" ? '<div class="card"><h2>Nesta sessão</h2><div id="sessionrows"></div></div>' : ""}</div>`;
+    `<div class="grid ${tab === "individual" ? "individual-grid" : ""}"><form class="card" id="entry"><div class="row"><h2>${tab === "sessao" ? "Próximo animal" : "Dados do registro"}</h2>${tab === "individual" && currentRole === "tecnico" ? '<button type="button" id="merge-animals">Vincular cadastros</button>' : ""}</div>${field("brinco", "Brinco do animal")}<label for="tag-color">Cor do brinco</label><select id="tag-color" disabled></select><label><input type="checkbox" id="new-animal">Novo cadastro</label><button type="button" id="verify" style="margin-top:12px">Verificar brinco</button><p>Informe o brinco e clique em "Verificar brinco".</p>${animalLotPicker()}${tab === "sessao" ? `<div class="fields">${field("weight", "Peso (kg)", "number")}${field("day", "Data", "date", db.lastWeighingDay || today())}</div>` : ""}${tab === "sessao" ? '<label id="complete-option" hidden><input type="checkbox" id="complete-profile">Completar cadastro</label>' : ""}<div id="profile-fields" ${tab === "sessao" ? "hidden" : ""}>${profileFields()}</div><label><input type="checkbox" id="vaccinated">${tab === "sessao" ? "Vacinado nesta pesagem" : "Adicionar vacinação"}</label><div id="vfields" hidden>${tab === "sessao" ? '<label><input type="checkbox" id="repeat-vaccine">Aplicar na próxima pesagem</label>' : ""}${field("vname", "Nome da vacina")}<div class="fields">${tab === "individual" ? field("vday", "Data que foi realizada", "date", today()) : ""}${field("next", "Próxima dose (opcional)", "date")}</div></div>${tab === "sessao" ? '<label><input type="checkbox" id="bathed">Gado banhado</label>' : ""}<div class="actions"><button class="primary" id="save-entry" type="button">Registrar</button></div></form>${tab === "sessao" ? '<div class="card"><h2>Nesta sessão</h2><div id="sessionrows"></div></div>' : ""}</div>`;
   if (tab === "individual" && currentRole === "tecnico") $("#merge-animals").onclick = openAnimalMerge;
   $("#profile-legend").onclick = showProfileLegend;
   $("#entryPriceKg").min = "0";
@@ -167,12 +166,22 @@ function render() {
     controls.forEach((el) => (el.disabled = true));
     delete $("#brinco").dataset.recordId;
     delete $("#brinco").dataset.verified;
+    delete $("#brinco").dataset.color;
+  };
+  const syncEntryColors = () => {
+    const tag = $("#brinco").value.trim().toUpperCase();
+    updateTagColorSelect($("#tag-color"), tagColorChoices(animalsWithTag(tag), $("#new-animal").checked));
   };
   lock();
+  syncEntryColors();
   $("#tag-color").onchange = lock;
-  $("#new-animal").onchange = lock;
+  $("#new-animal").onchange = () => {
+    lock();
+    syncEntryColors();
+  };
   $("#brinco").oninput = () => {
     lock();
+    syncEntryColors();
     $("#pick-lot").value = "";
     $("#pick-animal").innerHTML = '<option value="">Selecione primeiro um lote</option>';
     $("#pick-animal").disabled = true;
@@ -180,8 +189,8 @@ function render() {
   bindLotPicker(member => {
     lock();
     $("#brinco").value = member ? member.tagNumber || member.id : "";
-    $("#tag-color").value = member?.tagColor || "";
     $("#new-animal").checked = false;
+    syncEntryColors();
     if (member) verifyTag(member);
   });
   $("#verify").onclick = () => verifyTag();
@@ -193,42 +202,45 @@ function render() {
       return;
     }
     $("#brinco").value = id;
-    const color = $("#tag-color").value;
-    const candidates = animalsWithTag(id).filter(a => !a.tagColor || a.tagColor === color);
+    const candidates = animalsWithTag(id);
     const creating = $("#new-animal").checked;
-    if (!creating && color && !selected && candidates.length > 1)
-      return chooseAnimal(candidates, verifyTag);
-    const a = creating ? undefined : selected || candidates[0];
-    const problem = tagProblem(a);
+    const choices = tagColorChoices(candidates, creating);
+    const color = $("#tag-color");
+    const selectedAnimal = !creating && candidates.includes(selected) ? selected : null;
+    updateTagColorSelect(color, choices, selectedAnimal ? tagColorValue(selectedAnimal) : color.value);
+    const matches = choices.length ? candidates.filter(animal => tagColorValue(animal) === color.value) : candidates;
+    if (!creating && !selectedAnimal && matches.length > 1) return chooseAnimal(matches, verifyTag);
+    const animal = creating ? undefined : selectedAnimal || matches[0];
+    const problem = tagProblem(animal, choices, color.value, creating);
     if (problem) {
       lock();
       toast(`⚠️ ${problem}`);
-      ($("#tag-color").value ? $("#brinco") : $("#tag-color")).focus();
+      (color.disabled ? $("#brinco") : color).focus();
       return;
     }
-    $("#brinco").dataset.recordId = a?.id || "";
+    $("#brinco").dataset.recordId = animal?.id || "";
     $("#brinco").dataset.color = $("#tag-color").value;
     $("#brinco").dataset.verified = id;
     for (const k of visibleProfileKeys()) {
-      if (["age","breed"].includes(k)) fillProfileSelect(k, a?.[k]);
-      else $("#" + k).value = a?.[k] ?? "";
+      if (["age","breed"].includes(k)) fillProfileSelect(k, animal?.[k]);
+      else $("#" + k).value = animal?.[k] ?? "";
     }
     if (tab === "sessao") {
-      $("#complete-option").hidden = !visibleProfileKeys().some(k => !hasInfo(a?.[k]));
+      $("#complete-option").hidden = !visibleProfileKeys().some(k => !hasInfo(animal?.[k]));
       $("#complete-profile").checked = false;
       $("#profile-fields").hidden = true;
-      if (!a) { $("#complete-profile").checked = true; $("#profile-fields").hidden = false; }
+      if (!animal) { $("#complete-profile").checked = true; $("#profile-fields").hidden = false; }
       $("#complete-profile").onchange = () => {
         $("#profile-fields").hidden = !$("#complete-profile").checked;
         refreshProfileLocks();
       };
     }
     refreshProfileLocks();
-    if (tab === "individual" && canReturnAnimal(a)) {
-      offerAnimalReturn(a, verifyTag);
+    if (tab === "individual" && canReturnAnimal(animal)) {
+      offerAnimalReturn(animal, verifyTag);
       return;
     }
-    if (registrationBlocked(a, editUnlocked)) {
+    if (registrationBlocked(animal, editUnlocked)) {
       showDepartedMessage();
       return;
     }
