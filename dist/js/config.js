@@ -31,7 +31,7 @@ const SECURITY_HASH =
 
 const LOGIN_HASH = "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4";
 
-const LOGIN_HASHES = {admin: LOGIN_HASH, 'tecnico': 'dcdc240c9e0c71a200eec8cc118ae8dbd640ae3f79b8d41515d96462bc09bcc7', 'operador': 'b278d52bfa3225e70001ea4bd9a9070f933b42a5f8153c17890320372210d4aa', 'visual': '4b9a7f50c0bb198c6f5414c5a8459f5d216d34ab521ea94c060ea35cac66f900'};
+const LOGIN_HASHES = {admin: LOGIN_HASH, 'tecnico': '9a7d2d43f18e7692d82d13422f6c7c11aff4b62b7a546ea48786a98c9c97762a', 'operador': '8ee28b2718a9dbebe49602d39cdf452254622aca8669718b8d0621776a20aba5', 'visual': '4b9a7f50c0bb198c6f5414c5a8459f5d216d34ab521ea94c060ea35cac66f900'};
 
 const DEPARTED_MESSAGE =
   "O animal verificado não pode mais ter informações alteradas, pois não está presente no campo. Caso necessário, entre em contato com a equipe responsável pelo sistema.";
