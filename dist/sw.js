@@ -1,10 +1,11 @@
 // Arquivos essenciais da Fazenda Santa Elfrides para acesso sem internet.
 const CACHE_PREFIX = "fazenda-santa-elfrides-offline-";
-const CACHE_NAME = CACHE_PREFIX + "v7";
+const CACHE_VERSION = "8";
+const CACHE_NAME = CACHE_PREFIX + "v" + CACHE_VERSION;
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./style.css",
+  `./style.css?v=${CACHE_VERSION}`,
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
@@ -13,7 +14,7 @@ const APP_SHELL = [
   "./js/rules.js",
   "./js/ui.js",
   "./js/records.js",
-  "./js/consult.js",
+  `./js/consult.js?v=${CACHE_VERSION}`,
   "./js/exits.js",
   "./js/campo.js",
   "./js/auth.js",
@@ -33,7 +34,7 @@ self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     // Instalação só é concluída quando TODOS os arquivos necessários estiverem salvos.
     const cache = await caches.open(CACHE_NAME);
-    await cache.addAll(APP_SHELL.map((file) => new URL(file, scope).href));
+    await cache.addAll(APP_SHELL.map(file => new Request(new URL(file, scope), {cache: "reload"})));
     await self.skipWaiting();
   })());
 });
@@ -62,7 +63,7 @@ self.addEventListener("fetch", (event) => {
   event.respondWith((async () => {
     // Enquanto houver conexão, busque a versão atual e mantenha o cache atualizado.
     try {
-      const response = await fetch(request);
+      const response = await fetch(request, isNavigation ? {cache: "no-cache"} : undefined);
       if (response.ok && response.type !== "opaque") {
         try {
           const cache = await caches.open(CACHE_NAME);
@@ -76,7 +77,7 @@ self.addEventListener("fetch", (event) => {
     } catch (error) {
       // Sem conexão: usa a última versão baixada; nunca altera os registros locais.
       const cache = await caches.open(CACHE_NAME);
-      const cached = await cache.match(request, { ignoreSearch: true });
+      const cached = await cache.match(request) || await cache.match(request, { ignoreSearch: true });
       if (cached) return cached;
       if (isNavigation) {
         const home = await cache.match(new URL("./index.html", scope).href);

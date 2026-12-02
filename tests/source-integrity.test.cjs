@@ -7,7 +7,7 @@ const dist = path.join(__dirname, '../dist');
 
 test('todos os scripts carregados existem e têm sintaxe válida', () => {
   const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
-  const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map(match => match[1]);
+  const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map(match => match[1].split("?")[0]);
   assert.equal(new Set(scripts).size, scripts.length);
   for (const script of scripts) {
     new vm.Script(fs.readFileSync(path.join(dist, script), 'utf8'), {filename: script});

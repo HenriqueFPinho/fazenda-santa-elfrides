@@ -46,26 +46,33 @@ test("precaching completo, abertura offline, atualização online e isolamento d
       const store = stores.get(name);
       return {
         async addAll(files) {
-          for (const url of files) {
+          for (const request of files) {
+            assert.equal(request.cache, "reload");
+            const url = request.url;
             assert.ok(url.startsWith(origin), `Arquivo fora do escopo: ${url}`);
-            const relative = new URL(url).pathname.slice(new URL(origin).pathname.length);
-            const filename = relative === "" ? "index.html" : relative;
+            const relative = url.slice(origin.length);
+            const filename = relative.split("?")[0] || "index.html";
             assert.ok(fs.existsSync(path.join(dist, filename)), `Faltou ${filename}`);
             store.set(url, response("cache:" + relative));
             installedFiles.push(relative);
           }
         },
         async put(request, result) {store.set(key(request), result);},
-        async match(request) {return store.get(key(request));},
+        async match(request, options) {
+          const url = key(request);
+          if (!options?.ignoreSearch) return store.get(url);
+          return [...store].find(([stored]) => stored.split("?")[0] === url.split("?")[0])?.[1];
+        },
       };
     },
     async keys() {return [...stores.keys()];},
     async delete(name) {return stores.delete(name);},
   };
   const context = vm.createContext({
-    URL, caches, console,
+    URL, Request, caches, console,
     Response:{error(){return response("erro-offline");}},
-    async fetch(request) {
+    async fetch(request, options) {
+      if (request.mode === "navigate") assert.equal(options?.cache, "no-cache");
       if (!online) throw new Error("sem internet");
       return response("online:" + new URL(key(request)).pathname);
     },
@@ -84,7 +91,11 @@ test("precaching completo, abertura offline, atualização online e isolamento d
   assert.equal(skipped, true);
   const html = read("index.html");
   const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map(match => match[1]);
-  for (const file of ["", "index.html", "style.css", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", ...scripts]) {
+  const stylesheet = html.match(/rel="stylesheet" href="([^"]+)"/)[1];
+  const consultation = scripts.find(file => file.startsWith("js/consult.js"));
+  assert.match(stylesheet, /\?v=\d+$/);
+  assert.match(consultation, /\?v=\d+$/);
+  for (const file of ["", "index.html", stylesheet, "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", ...scripts]) {
     assert.ok(installedFiles.includes(file), `O cache não inclui: ${file}`);
   }
 
@@ -104,9 +115,14 @@ test("precaching completo, abertura offline, atualização online e isolamento d
   assert.equal(homepage.body, "cache:");
   const script = await request(origin + "js/app.js");
   assert.equal(script.body, "cache:js/app.js");
+  assert.equal((await request(origin + stylesheet)).body, "cache:" + stylesheet);
+  assert.equal((await request(origin + consultation)).body, "cache:" + consultation);
+  assert.equal((await request(origin + "?refresh=1", "navigate")).body, "cache:");
 
   // Nova versão online deve substituir a antiga, sem exigir que se apaguem os dados do navegador.
   online = true;
+  const updatedHomepage = await request(origin, "navigate");
+  assert.equal(updatedHomepage.body, "online:/fazenda-santa-elfrides/");
   const updated = await request(origin + "js/app.js");
   assert.equal(updated.body, "online:/fazenda-santa-elfrides/js/app.js");
   online = false;
