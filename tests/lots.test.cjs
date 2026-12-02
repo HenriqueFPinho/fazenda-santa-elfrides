@@ -20,7 +20,21 @@ assert.equal(run("lotOutcome(group,'2026-11-01').received"),1000);assert.equal(r
 assert.equal(run("lotOutcome({...group,animals:[...group.animals,{}]},'2026-11-01').received"),undefined);
 assert.equal(run("validateBackup(JSON.parse(JSON.stringify(db))).lots[0].spent"),2500.5);
 assert.throws(()=>run("validateBackup({...db,lots:[db.lots[0],db.lots[0]]})"));
-ctx.modal=()=>{};ctx.renderLots=()=>{};ctx.toast=()=>{};ctx.save=()=>{if(fail)throw Error('Quota');saved=true;};ctx.authorize=async()=>false;
+let lotDetails;
+ctx.modal=markup=>{lotDetails=markup;};ctx.renderLots=()=>{};ctx.toast=()=>{};ctx.save=()=>{if(fail)throw Error('Quota');saved=true;};ctx.authorize=async()=>false;
+run("viewLot(allLots().find(lot => lot.id === '003')); updateLots()");
+assert.match(lotDetails, /<dt>Previsão de saída<\/dt><dd>01\/12\/2026<\/dd>/);
+assert.doesNotMatch(lotDetails, /<dt>Saída (prevista|registrada)/);
+assert.doesNotMatch(node('#lot-list').innerHTML, /<dt>Saída prevista/);
+run("db.lots[0].actualExitDate='2026-03-01'; viewLot(db.lots[0]); updateLots()");
+assert.match(lotDetails, /<dt>Previsão de saída<\/dt><dd>01\/12\/2026<\/dd>/);
+assert.match(lotDetails, /<dt>Saída registrada<\/dt><dd>01\/03\/2026<\/dd>/);
+assert.match(node('#lot-list').innerHTML, /<dt>Saída registrada<\/dt><dd>01\/03\/2026<\/dd>/);
+run("delete db.lots[0].actualExitDate; db.animals[0].exit = group.animals[0].exit; viewLot(db.lots[0])");
+assert.doesNotMatch(lotDetails, /<dt>Saída registrada/);
+run("db.animals[1].exit = group.animals[1].exit; viewLot(db.lots[0])");
+assert.match(lotDetails, /<dt>Saída registrada<\/dt><dd>01\/02\/2026<\/dd>/);
+run("delete db.animals[0].exit; delete db.animals[1].exit");
 (async()=>{
 await run('openLotForm()');
 for(const [id,value] of Object.entries({'lot-id':'004','lot-kind':'Transferência','lot-entry':'2026-01-01','lot-spent':'0','lot-planned':'2026-12-01','lot-actual':'','lot-received':''}))node('#'+id).value=value;
