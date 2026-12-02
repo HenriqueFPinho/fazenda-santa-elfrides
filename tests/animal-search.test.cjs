@@ -36,7 +36,7 @@ function consultation(tab = 'consulta') {
     document: {querySelector: node, querySelectorAll: () => []},
     canManageAnimal: () => false,
   });
-  for (const file of ['utils', 'rules', 'ui', 'lots', 'consult', 'records', 'returns', 'exits']) {
+  for (const file of ['utils', 'rules', 'ui', 'lots', 'consult', 'campo', 'records', 'returns', 'exits']) {
     vm.runInContext(fs.readFileSync(`${__dirname}/../dist/js/${file}.js`, 'utf8'), context);
   }
   let message, choices;
@@ -51,7 +51,8 @@ function consultation(tab = 'consulta') {
     search.oninput();
     if (tab === 'consulta') node('#animal-search').oninput();
   }
-  return {node, search, color, result, type, message: () => message, choices: () => choices};
+  const readOnly = () => vm.runInContext("readOnlyAnimal(find('B01 [3]'))", context);
+  return {node, search, color, result, type, readOnly, message: () => message, choices: () => choices};
 }
 
 function colorOptions(color) {
@@ -113,6 +114,27 @@ test('abre a ficha escolhida pelo lote mesmo com número e cor repetidos', () =>
   assert.match(result.innerHTML, /Brinco B01 \[3\]/);
   assert.equal(color.value, 'Verde');
   assert.equal(choices(), undefined);
+});
+
+test('exibe cor e lote no cabeçalho e mantém a sequência dos campos nas duas fichas', () => {
+  const {node, result, readOnly} = consultation();
+  node('#pick-lot').value = '001';
+  node('#pick-lot').onchange();
+  node('#pick-animal').value = 'B01 [3]';
+  node('#pick-animal').onchange();
+  const labels = markup => [...markup.matchAll(/<dt>([^<]+)<\/dt>/g)].map(([, label]) => label);
+  for (const markup of [result.innerHTML, readOnly()]) {
+    const header = markup.match(/<div class="animal-sheet-header">([\s\S]+?)<\/dl>/)[1];
+    const details = markup.match(/<dl class="animal-details">([\s\S]+?)<\/dl>/)[1];
+    assert.match(header, /<h2>Brinco B01 \[3\]<\/h2>/);
+    assert.match(header, /<dt>Cor do Brinco<\/dt><dd>Verde<\/dd>/);
+    assert.match(header, /<dt>Nº do Lote<\/dt><dd>001<\/dd>/);
+    assert.deepEqual(labels(header), ['Cor do Brinco', 'Nº do Lote']);
+    assert.deepEqual(labels(details), [
+      'Idade (Em meses)', 'Categoria', 'Raça', 'Sexo', 'Propriedade de Origem',
+      'Origem', 'Data de entrada', 'Último peso', 'Preço do Kilo de Entrada', 'Preço do Kilo de Saída',
+    ]);
+  }
 });
 
 for (const tab of ['individual', 'sessao']) {

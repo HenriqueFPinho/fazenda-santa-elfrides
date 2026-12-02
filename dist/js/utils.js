@@ -84,8 +84,33 @@ function validDate(value) {
 
 const money = value => hasInfo(value) ? Number(value).toLocaleString('pt-BR', {style:'currency',currency:'BRL'}) : 'Não informado';
 
-function entryDetails(animal) {
-  return `<dl class="animal-details"><div><dt>Cor do brinco</dt><dd>${esc(animal.tagColor || "Não informada")}</dd></div><div><dt>Preço do Kilo de Entrada</dt><dd>${money(animal.entryPriceKg)}</dd></div><div><dt>Preço do Kilo de Saída</dt><dd>${money(animal.exit?.priceKg)}</dd></div><div><dt>Nº do Lote</dt><dd>${esc(animalLots(animal).join(', ') || 'Não informado')}</dd></div></dl>`;
+function animalDetail(label, value) {
+  return `<div><dt>${label}</dt><dd>${esc(hasInfo(value) ? value : "Não informado")}</dd></div>`;
+}
+
+function animalSheetHeader(animal) {
+  return `<div class="animal-sheet-header">
+    <h2>Brinco ${esc(animal.id)}</h2>
+    <dl class="animal-details animal-sheet-identifiers">
+      ${animalDetail("Cor do Brinco", animal.tagColor || "Não informada")}
+      ${animalDetail("Nº do Lote", animalLots(animal).join(", "))}
+    </dl>
+  </div>`;
+}
+
+function animalSheetDetails(animal, latestWeight) {
+  return `<dl class="animal-details">
+    ${animalDetail("Idade (Em meses)", hasInfo(animal.age) ? animal.age + " meses" : "")}
+    ${animalDetail("Categoria", cat(animal))}
+    ${animalDetail("Raça", animal.breed)}
+    ${animalDetail("Sexo", animal.sex === "F" ? "Fêmea" : animal.sex === "M" ? "Macho" : "")}
+    ${animalDetail("Propriedade de Origem", animal.from)}
+    ${animalDetail("Origem", animal.origin)}
+    ${animalDetail("Data de entrada", animal.arrival ? date(animal.arrival) : "")}
+    ${animalDetail("Último peso", latestWeight ? latestWeight.kg + " kg" : "")}
+    ${animalDetail("Preço do Kilo de Entrada", money(animal.entryPriceKg))}
+    ${animalDetail("Preço do Kilo de Saída", money(animal.exit?.priceKg))}
+  </dl>`;
 }
 
 function bathHistory(animal) {
