@@ -30,7 +30,7 @@ test('exemplos cobrem cenários e são válidos para backup', () => {
 });
 
 test('substituição exige confirmação e preserva dados se gravação falhar', async () => {
-  run("signedIn=true;currentRole='admin';editUnlocked=true;db={animals:[{id:'ANTIGO'}],lots:[{id:'999'}],session:[]}");
+  run("signedIn=true;currentRole='operador';editUnlocked=true;db={animals:[{id:'ANTIGO'}],lots:[{id:'999'}],session:[]}");
   await ctx.replaceWithTestData();
   assert.equal(run('db.animals[0].id'),'ANTIGO');
   node('#cancel-test-data').onclick();

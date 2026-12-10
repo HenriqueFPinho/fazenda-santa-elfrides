@@ -19,7 +19,7 @@ assert.equal(run("validateExit({reason:'Venda',detail:'',recipient:'Cliente',day
 assert.throws(()=>run("validateExit({reason:'Morte',detail:'',recipient:'',day:'2026-01-01',amount:''})"));
 assert.equal(run("withoutAnimal({animals:[{id:'A'},{id:'B'}],session:[{id:'A'}]},'A').animals[0].id"),'B');
 assert.equal(run("withoutAnimal({animals:[{id:'A'}],session:[{id:'A'}]},'A').session.length"),0);
-run("signedIn=true;currentRole='admin'");assert.equal(run('canManageAnimal()'),true);
+run("signedIn=true;currentRole='operador'");assert.equal(run('canManageAnimal()'),true);
 run("currentRole='user'");assert.equal(run('canManageAnimal()'),false);
 run("db.animals=[{id:'A'},{id:'B',exit:{reason:'Venda'}},{id:'C',exit:{reason:'Morte'}},{id:'D',exit:{reason:'Transferência'}}]");
 for(const f of ['presente','vendido','morto','transferido']){context.filter=f;assert.equal(run("campoAnimals(filter,'').length"),1);}

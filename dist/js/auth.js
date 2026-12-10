@@ -65,5 +65,5 @@ async function authorize() {
 }
 
 function canManageAnimal() {
-  return signedIn && ["tecnico", "operador", "admin"].includes(currentRole);
+  return signedIn && ["tecnico", "operador"].includes(currentRole);
 }

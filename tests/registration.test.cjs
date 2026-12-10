@@ -8,7 +8,7 @@ run("signedIn=true;currentRole='operador'");
 ctx.render=()=>{};ctx.stats=()=>{};ctx.toast=s=>message=s;ctx.confirmRecord=async()=>true;ctx.showDepartedMessage=()=>{message='blocked'};
 function fields(id,weight,day='2026-11-07'){node('#brinco').value=id;node('#brinco').dataset.verified=id;node('#brinco').dataset.color='';node('#tag-color').value='';node('#new-animal').checked=!run('find('+JSON.stringify(id)+')');node('#weight').value=weight;node('#day').value=day;node('#vaccinated').checked=false;for(const k of ['age','breed','sex','arrival','origin','from','entryPriceKg','lot'])node('#'+k).value='';}
 (async()=>{
-assert.equal(await run("hash('1234').then(h=>h===LOGIN_HASH)"),true);
+assert.equal(run("Object.hasOwn(LOGIN_HASHES, 'admin')"),false);
 assert.equal(await run("hash('220405').then(h=>h===SECURITY_HASH)"),true);
 run("db.lots=[{id:'001'}];tab='individual'");fields('TESTE','');node('#age').value='0';node('#entryPriceKg').value='12.75';node('#lot').value='001';await run('submit({preventDefault(){}})');assert.equal(run("find('TESTE').age"),'0');assert.equal(run("find('TESTE').weights.length"),0);assert.equal(run("find('TESTE').entryPriceKg"),'12.75');assert.equal(run("find('TESTE').lot"),'001');
 fields('TESTE','');node('#vaccinated').checked=true;node('#vname').value='Vacina histórica';node('#vday').value='2025-12-10';node('#next').value='2026-12-10';await run('submit({preventDefault(){}})');assert.equal(run("find('TESTE').vaccines[0].day"),'2025-12-10');

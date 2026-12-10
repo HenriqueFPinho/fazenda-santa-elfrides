@@ -12,13 +12,13 @@ test('resultado de login antigo não substitui tentativa mais recente', async ()
   const pending = [];
   const context = vm.createContext({
     $: node, db: {animals: [], session: []}, storageError: null,
-    signedIn: false, currentRole: null, editUnlocked: false, LOGIN_HASHES: {admin: 'correct'},
+    signedIn: false, currentRole: null, editUnlocked: false, LOGIN_HASHES: {operador: 'correct'},
     document: {querySelectorAll: () => [], body: {classList: {add() {}, remove() {}}}},
     localStorage: {setItem() {}}, hash: () => new Promise(resolve => pending.push(resolve)),
     validateBackup: data => data, render() {}, toast() {}
   });
   vm.runInContext(fs.readFileSync(__dirname + '/../dist/js/app.js', 'utf8'), context);
-  node('#login-user').value = 'admin';
+  node('#login-user').value = 'operador';
   const first = node('#login-form').onsubmit({preventDefault() {}});
   const second = node('#login-form').onsubmit({preventDefault() {}});
   pending[1]('wrong');

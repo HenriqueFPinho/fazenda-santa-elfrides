@@ -8,8 +8,9 @@ ctx.stats=()=>{};ctx.render=()=>{};ctx.toast=s=>message=s;ctx.modal=()=>{};ctx.l
 vm.runInContext(fs.readFileSync(`${__dirname}/../dist/js/app.js`,'utf8'),ctx);
 const event={preventDefault(){}};
 (async()=>{
-node('#login-user').value='admin';node('#login-password').value='errada';await node('#login-form').onsubmit(event);assert.equal(run('signedIn'),false);
-node('#login-password').value='1234';await node('#login-form').onsubmit(event);assert.equal(run('signedIn'),true);assert.equal(run('db.animals.length'),0);run("db=addDemoAnimals({animals:[],session:[]},today())");
+node('#login-user').value='admin';node('#login-password').value='1234';await node('#login-form').onsubmit(event);assert.equal(run('signedIn'),false);
+run("LOGIN_HASHES.operador='03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4'");
+node('#login-user').value='operador';node('#login-password').value='1234';await node('#login-form').onsubmit(event);assert.equal(run('signedIn'),true);assert.equal(run('db.animals.length'),0);run("db=addDemoAnimals({animals:[],session:[]},today())");
 node('#settings').onclick();node('#backup').onclick();assert.match(downloaded[0],/^campo-backup-.*\.json$/);assert.equal(JSON.parse(downloaded[1]).animals.length,40);assert.equal(downloaded[2],'application/json');
 ctx.authorize=async()=>true;
 const backup=downloaded[1];
