@@ -1,6 +1,6 @@
 // Arquivos essenciais da Fazenda Santa Elfrides para acesso sem internet.
 const CACHE_PREFIX = "fazenda-santa-elfrides-offline-";
-const CACHE_VERSION = "16";
+const CACHE_VERSION = "17";
 const CACHE_NAME = CACHE_PREFIX + "v" + CACHE_VERSION;
 const APP_SHELL = [
   "./",
@@ -16,6 +16,7 @@ const APP_SHELL = [
   `./js/records.js?v=${CACHE_VERSION}`,
   `./js/consult.js?v=${CACHE_VERSION}`,
   `./js/exits.js?v=${CACHE_VERSION}`,
+  `./js/campo-excel.js?v=${CACHE_VERSION}`,
   `./js/campo.js?v=${CACHE_VERSION}`,
   `./js/auth.js?v=${CACHE_VERSION}`,
   `./js/returns.js?v=${CACHE_VERSION}`,

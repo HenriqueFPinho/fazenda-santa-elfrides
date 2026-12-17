@@ -68,15 +68,5 @@ function viewCampoAnimal(a) {
 }
 
 function exportCampo(animals) {
-  const sheets = {};
-  for (const animal of animals) {
-    const {Cadastro, ...history} = animalSheets(animal);
-    if (!sheets.Animais) sheets.Animais = [Cadastro.slice(1).map(row => row[0])];
-    sheets.Animais.push(Cadastro.slice(1).map(row => row[1]));
-    for (const [name, [header, ...rows]] of Object.entries(history)) {
-      if (!sheets[name]) sheets[name] = [['Identificador da ficha', ...header]];
-      for (const row of rows) sheets[name].push([animal.id, ...row]);
-    }
-  }
-  download("Campo.xlsx", workbook(sheets), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  download("Campo.xlsx", campoWorkbook(animals), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 }

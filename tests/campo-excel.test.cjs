@@ -1,0 +1,96 @@
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+function setup(animals) {
+  const nodes = {};
+  const $ = selector => nodes[selector] ??= {
+    value: selector === '#campo-filter' ? 'todos' : '',
+    querySelectorAll: () => []
+  };
+  const ctx = vm.createContext({
+    document:{querySelector:$}, TextEncoder, Blob, db:{animals, lots:[{id:'003'}]},
+    download:(name,blob)=>{ctx.file={name,blob};}
+  });
+  for (const script of ['utils','rules','lots','consult','campo-excel','campo']) {
+    vm.runInContext(fs.readFileSync(__dirname+'/../dist/js/'+script+'.js','utf8'), ctx);
+  }
+  return {ctx,$};
+}
+
+// O gerador offline usa ZIP sem compressão. Leia os XMLs gravados de fato.
+async function entries(blob) {
+  const zip = Buffer.from(await blob.arrayBuffer());
+  const files = {};
+  let at = 0;
+  while (zip.readUInt32LE(at) === 0x04034b50) {
+    const start = at + 30, nameEnd = start + zip.readUInt16LE(at+26);
+    const data = nameEnd + zip.readUInt16LE(at+28);
+    at = data + zip.readUInt32LE(at+18);
+    files[zip.toString('utf8',start,nameEnd)] = zip.toString('utf8',data,at);
+  }
+  assert.equal(zip.readUInt32LE(at),0x02014b50);
+  return files;
+}
+const animal = {
+  id:'007',tagNumber:'007',tagColor:'Azul',lot:'001',sex:'F',age:'13 a 24',breed:'Brangus',
+  from:'Origem <A> & B',entryPriceKg:9.35,arrival:'2026-01-11',
+  weights:[{day:'2026-12-12',kg:322,time:'2026-12-12T10:03:00Z'},{day:'2026-12-13',kg:323.75}],
+  vaccines:[{day:'2026-11-01',name:'A'},{day:'2026-12-02',name:'B',next:'2027-02-01'}],
+  baths:[{day:'2026-11-15'},{day:'2026-12-05'}]
+};
+
+test('Campo exporta as seis tabelas com datas, pesos, listas e todos os eventos dos brincos repetidos',async()=>{
+  const animals = [animal,{...animal,id:'007 [2]',lot:'002',breed:'Devon',weights:[{day:'2026-12-01',kg:456}]}];
+  const original = structuredClone(animals);
+  const {ctx,$} = setup(animals);
+  ctx.updateCampo();
+  $('#campo-export').onclick();
+  assert.equal(ctx.file.name,'Campo.xlsx');
+  const files = await entries(ctx.file.blob);
+  const sheet = n=>files['xl/worksheets/sheet'+n+'.xml'];
+  const table = n=>files['xl/tables/table'+n+'.xml'];
+  assert.doesNotMatch(Object.values(files).join(''),/Valor da última pesagem|Raça, idade e outros dados|Identificador da ficha|007 \[2\]|#REF!/i);
+  assert.match(table(1),/ref="A1:K3"/);
+  assert.match(table(1),/name="Situação"/);
+  assert.match(table(2),/name="Pesagens".*ref="A1:E4"/);
+  assert.match(sheet(1),/Origem &lt;A&gt; &amp; B/);
+  assert.match(sheet(1),/Fêmea/);
+  assert.match(sheet(1),/J2"[^>]*><v>9.35</);
+  assert.match(sheet(2),/>007</);
+  assert.match(sheet(2),/E2"[^>]*><v>46368</);
+  assert.match(sheet(2),/D3"[^>]*><v>323.75</);
+  assert.match(sheet(2),/ref="A4" location="'Animais'!A3"/);
+  assert.match(table(3),/ref="A1:F5"/);
+  assert.match(table(4),/ref="A1:D5"/);
+  assert.match(table(5),/ref="A1:J2"/);
+  assert.doesNotMatch(sheet(5),/>007</);
+  for (const lot of ['001','002','003']) assert.ok(sheet(6).includes('>'+lot+'<'));
+  for (let i=1;i<=5;i++) assert.match(sheet(i),/ListaLotes/);
+  assert.match(files['xl/styles.xml'],/kg/);
+  assert.match(files['xl/styles.xml'],/R\$/);
+  assert.deepEqual(animals,original);
+});
+
+test('Campo respeita filtros e só gera as movimentações reais',async()=>{
+  const without = {...animal,id:'008',tagNumber:'008',weights:[],vaccines:[],baths:[],exit:{reason:'Venda',day:'2026-12-14',amount:3100,priceKg:10.5}};
+  const {ctx,$} = setup([animal,without]);
+  $('#campo-filter').value='vendido';
+  ctx.updateCampo();
+  $('#campo-export').onclick();
+  const files = await entries(ctx.file.blob);
+  assert.doesNotMatch(files['xl/worksheets/sheet1.xml'],/>007</);
+  assert.match(files['xl/worksheets/sheet5.xml'],/Saída atual.*Venda.*3100.*10.5/);
+  for (const i of [2,3,4]) assert.doesNotMatch(files['xl/worksheets/sheet'+i+'.xml'],/>008</);
+});
+
+test('Exportações individuais e de lotes continuam independentes do modelo de Campo',async()=>{
+  const {ctx} = setup([animal]);
+  const individual = await entries(ctx.animalWorkbook(animal));
+  assert.match(individual['xl/worksheets/sheet1.xml'],/Histórico de manejo/);
+  ctx.exportLots([{id:'001',animals:[animal]}]);
+  assert.equal(ctx.file.name,'Lotes.xlsx');
+  const lots = await entries(ctx.file.blob);
+  assert.match(lots['xl/worksheets/sheet2.xml'],/>007</);
+});
