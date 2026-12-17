@@ -110,29 +110,53 @@ function lookup(selected) {
   if ($("#exit")) $("#exit").onclick = () => openExit(a);
   if ($("#edit-exit")) $("#edit-exit").onclick = () => openExit(a);
   if ($("#remove-exit")) $("#remove-exit").onclick = () => removeExit(a);
-  if ($("#edit"))
-    $("#edit").onclick = async () => {
-      if (!canManageAnimal()) return;
-      if (!(await authorize())) return;
-      modal(
-        `<h2>Editar ficha e registros</h2><p>Corrija pesos, datas ou vacinas. O brinco é preservado.</p><textarea id="raw" style="width:100%;height:300px">${esc(JSON.stringify(a, null, 2))}</textarea><button id="apply">Salvar alterações</button>`,
-      );
-      $("#apply").onclick = () => {
-        if (!canManageAnimal() || !editUnlocked) return;
-        try {
-          const x = validateAnimal(JSON.parse($("#raw").value));
-          if (x.id !== a.id || x.tagNumber !== a.tagNumber) throw Error("O brinco não pode ser alterado.");
-          const previous = db;
-          db = {...db, animals: db.animals.map(item => item.id === a.id ? x : item)};
-          try { save(); } catch (error) { db = previous; throw error; }
-          $("#modal").close();
-          $("#search").value = x.tagNumber || x.id;
-          lookup(x);
-        } catch (error) {
-          toast(error instanceof SyntaxError ? "Dados inválidos. Revise os campos." : error.message);
-        }
-      };
-    };
+  if ($("#edit")) {
+    $("#edit").onclick = () => editAnimal(a, updated => {
+      $("#search").value = updated.tagNumber || updated.id;
+      lookup(updated);
+    });
+  }
+}
+
+async function editAnimal(animal, onSaved, onBack) {
+  if (!canManageAnimal()) return;
+  if (!(await authorize())) {
+    if (canManageAnimal()) onBack?.();
+    return;
+  }
+  modal(`<h2>Editar ficha e registros</h2>
+    <p>Corrija pesos, datas ou vacinas. O brinco é preservado.</p>
+    <textarea id="raw" aria-label="Dados da ficha" style="width:100%;height:300px">${esc(JSON.stringify(animal, null, 2))}</textarea>
+    <p id="edit-error" role="alert"></p>
+    <div class="actions">
+      <button type="button" id="apply">Salvar alterações</button>
+      ${onBack ? '<button type="button" id="edit-back">Voltar</button>' : ""}
+    </div>`);
+  $("#modal").scrollTop = 0;
+  if (onBack) {
+    $("#modal-close").hidden = true;
+    $("#edit-back").onclick = onBack;
+  }
+  $("#apply").onclick = () => {
+    if (!canManageAnimal() || !editUnlocked) return;
+    let updated;
+    const previous = db;
+    try {
+      updated = validateAnimal(JSON.parse($("#raw").value));
+      if (updated.id !== animal.id || updated.tagNumber !== animal.tagNumber)
+        throw Error("O brinco não pode ser alterado.");
+      db = {...db, animals: db.animals.map(item => item.id === animal.id ? updated : item)};
+      save();
+    } catch (error) {
+      db = previous;
+      $("#edit-error").textContent = error instanceof SyntaxError
+        ? "Dados inválidos. Revise os campos."
+        : error.message;
+      return;
+    }
+    $("#modal").close();
+    onSaved(updated);
+  };
 }
 
 function confirmDeleteAnimal(a) {
@@ -161,9 +185,13 @@ function confirmDeleteAnimal(a) {
   };
 }
 
+function animalEditIcon() {
+  return `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m9 3-.5 2-2 1-2-.5-2 3.5 1.5 1.5v3L2.5 15l2 3.5 2-.5 2 1 .5 2h4l.5-2 2-1 2 .5 2-3.5-1.5-1.5v-3L20 9l-2-3.5-2 .5-2-1-.5-2Z"/><circle cx="11.3" cy="12" r="3"/></svg>`;
+}
+
 function animalAdminActions() {
   if (!canManageAnimal()) return "";
-  return `<div class="animal-admin-actions" aria-label="Administração do animal"><button id="edit" class="admin-icon" title="Editar ficha" aria-label="Editar ficha"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m9 3-.5 2-2 1-2-.5-2 3.5 1.5 1.5v3L2.5 15l2 3.5 2-.5 2 1 .5 2h4l.5-2 2-1 2 .5 2-3.5-1.5-1.5v-3L20 9l-2-3.5-2 .5-2-1-.5-2Z"/><circle cx="11.3" cy="12" r="3"/></svg></button><button id="delete" class="admin-icon" title="Excluir animal" aria-label="Excluir animal"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button></div>`;
+  return `<div class="animal-admin-actions" aria-label="Administração do animal"><button id="edit" class="admin-icon" title="Editar ficha" aria-label="Editar ficha">${animalEditIcon()}</button><button id="delete" class="admin-icon" title="Excluir animal" aria-label="Excluir animal"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button></div>`;
 }
 
 // Pacote ZIP sem compressão para leitura offline do arquivo XLSX.

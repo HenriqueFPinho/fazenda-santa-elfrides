@@ -1,4 +1,4 @@
-// Consulta somente leitura do rebanho
+// Lista e fichas do rebanho
 
 function campoAnimals(filter, query) {
   return db.animals
@@ -12,7 +12,7 @@ function campoAnimals(filter, query) {
 
 function renderCampo() {
   $("#view").innerHTML =
-    `<div class="card"><h2>Animais cadastrados</h2><p>Abra uma ficha para consultar todos os registros. Esta tela é somente de visualização.</p><div class="fields"><div><label for="campo-filter">Situação</label><select id="campo-filter"><option value="todos">Todos os animais</option><option value="presente">Na fazenda</option><option value="morto">Mortos</option><option value="transferido">Transferidos</option><option value="vendido">Vendidos</option></select></div>${field("campo-search", "Buscar por brinco")}</div><p id="campo-count" aria-live="polite"></p><button type="button" id="campo-export">Exportar Excel</button><div id="campo-list"></div></div>`;
+    `<div class="card"><h2>Animais cadastrados</h2><p>Abra uma ficha para consultar todos os registros.</p><div class="fields"><div><label for="campo-filter">Situação</label><select id="campo-filter"><option value="todos">Todos os animais</option><option value="presente">Na fazenda</option><option value="morto">Mortos</option><option value="transferido">Transferidos</option><option value="vendido">Vendidos</option></select></div>${field("campo-search", "Buscar por brinco")}</div><p id="campo-count" aria-live="polite"></p><button type="button" id="campo-export">Exportar Excel</button><div id="campo-list"></div></div>`;
   $("#campo-filter").onchange = updateCampo;
   $("#campo-search").oninput = updateCampo;
   updateCampo();
@@ -43,14 +43,28 @@ function updateCampo() {
     );
 }
 
-function readOnlyAnimal(a) {
+function readOnlyAnimal(a, actions = "") {
   const weights = sort(a);
-  return `${animalSheetHeader(a)}<span class="pill status-${animalStatus(a)}">${statusLabel(animalStatus(a))}</span><p>Ficha completa · Somente visualização</p>${animalSheetDetails(a, weights.at(-1))}${a.exit ? `<section class="hint"><h3>Registro de saída</h3><dl class="animal-details">${animalDetail("Tipo", a.exit.reason)}${animalDetail("Data", date(a.exit.day))}${animalDetail("Motivo", a.exit.detail)}${animalDetail("Destinatário", a.exit.recipient)}${a.exit.amount !== undefined ? animalDetail("Valor", Number(a.exit.amount).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })) : ""}</dl></section>` : ""}${movementHistory(a)}${bathHistory(a)}<h3>Histórico completo de pesagens</h3>${weights.length ? weights.map((r, i) => `<div class="row"><span>${date(r.day)}</span><b>${r.kg} kg</b><span>${i ? `${(r.kg - weights[i - 1].kg).toFixed(1)} kg` : "Primeiro registro"}</span></div>`).join("") : "<p>Nenhuma pesagem registrada.</p>"}<h3>Vacinas realizadas, próximas doses e pendências</h3>${a.vaccines.length ? a.vaccines.map((v) => `<div class="row"><span><b>${esc(v.name)}</b><br>Aplicação: ${date(v.day)}<br>Próxima dose: ${v.next ? date(v.next) : "Não informada"}</span>${vaccinationBadge(v.next)}</div>`).join("") : "<p>Sem informação de vacinação.</p>"}`;
+  const status = `<span class="pill status-${animalStatus(a)}">${statusLabel(animalStatus(a))}</span>`;
+  const summary = actions
+    ? `<div class="campo-sheet-actions">${status}${actions}</div>`
+    : `${status}<p>Ficha completa · Somente visualização</p>`;
+  return `${animalSheetHeader(a)}${summary}${animalSheetDetails(a, weights.at(-1))}${a.exit ? `<section class="hint"><h3>Registro de saída</h3><dl class="animal-details">${animalDetail("Tipo", a.exit.reason)}${animalDetail("Data", date(a.exit.day))}${animalDetail("Motivo", a.exit.detail)}${animalDetail("Destinatário", a.exit.recipient)}${a.exit.amount !== undefined ? animalDetail("Valor", Number(a.exit.amount).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })) : ""}</dl></section>` : ""}${movementHistory(a)}${bathHistory(a)}<h3>Histórico completo de pesagens</h3>${weights.length ? weights.map((r, i) => `<div class="row"><span>${date(r.day)}</span><b>${r.kg} kg</b><span>${i ? `${(r.kg - weights[i - 1].kg).toFixed(1)} kg` : "Primeiro registro"}</span></div>`).join("") : "<p>Nenhuma pesagem registrada.</p>"}<h3>Vacinas realizadas, próximas doses e pendências</h3>${a.vaccines.length ? a.vaccines.map((v) => `<div class="row"><span><b>${esc(v.name)}</b><br>Aplicação: ${date(v.day)}<br>Próxima dose: ${v.next ? date(v.next) : "Não informada"}</span>${vaccinationBadge(v.next)}</div>`).join("") : "<p>Sem informação de vacinação.</p>"}`;
 }
 
 function viewCampoAnimal(a) {
-  modal(readOnlyAnimal(a));
+  const editButton = canManageAnimal()
+    ? `<button type="button" id="campo-edit">${animalEditIcon()}Editar ficha</button>`
+    : "";
+  modal(readOnlyAnimal(a, editButton));
+  $("#modal").scrollTop = 0;
   $("#modal-close").textContent = "Voltar";
+  if (editButton) {
+    $("#campo-edit").onclick = () => editAnimal(a, updated => {
+      updateCampo();
+      viewCampoAnimal(updated);
+    }, () => viewCampoAnimal(a));
+  }
 }
 
 function exportCampo(animals) {

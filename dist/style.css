@@ -467,6 +467,7 @@ body.signed-in #login-screen {
   display: flex;
   gap: 8px;
 }
+#edit-error,
 #security-error,
 #login-error {
   color: #f0a6a6;
@@ -574,6 +575,24 @@ body.signed-in #login-screen {
 .campo-animal .muted {
   display: block;
   margin-top: 8px;
+}
+.campo-sheet-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#campo-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+#campo-edit svg {
+  width: 18px;
+  height: 18px;
 }
 .campo-right {
   display: flex;

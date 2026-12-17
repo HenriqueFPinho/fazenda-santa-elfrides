@@ -36,7 +36,7 @@ function consultation(tab = 'consulta') {
     document: {querySelector: node, querySelectorAll: () => []},
     canManageAnimal: () => false,
   });
-  for (const file of ['utils', 'rules', 'ui', 'lots', 'consult', 'campo', 'records', 'returns', 'exits']) {
+  for (const file of ['utils', 'rules', 'ui', 'lots', 'consult', 'campo', 'records', 'returns', 'exits', 'files']) {
     vm.runInContext(fs.readFileSync(`${__dirname}/../dist/js/${file}.js`, 'utf8'), context);
   }
   let message, choices;
@@ -52,7 +52,7 @@ function consultation(tab = 'consulta') {
     if (tab === 'consulta') node('#animal-search').oninput();
   }
   const readOnly = () => vm.runInContext("readOnlyAnimal(find('B01 [3]'))", context);
-  return {node, search, color, result, type, readOnly, message: () => message, choices: () => choices};
+  return {context, node, search, color, result, type, readOnly, message: () => message, choices: () => choices};
 }
 
 function colorOptions(color) {
@@ -135,6 +135,43 @@ test('exibe cor e lote no cabeçalho e mantém a sequência dos campos nas duas 
       'Origem', 'Data de entrada', 'Último peso', 'Preço do Kilo de Entrada', 'Preço do Kilo de Saída',
     ]);
   }
+});
+
+test('Campo edita só a ficha escolhida e mantém a busca e a situação após salvar', async () => {
+  const {context, node} = consultation('campo');
+  const selected = context.db.animals[4];
+  const original = JSON.stringify(context.db);
+  node('#modal').open = true;
+  node('#modal').close = () => { node('#modal').open = false; };
+  node('#modal').showModal = () => { node('#modal').open = true; };
+  node('#campo-filter').value = 'presente';
+  node('#campo-search').value = 'B01';
+  context.viewCampoAnimal(selected);
+  assert.doesNotMatch(node('#modalbody').innerHTML, /campo-edit/);
+  context.canManageAnimal = () => true;
+  context.authorize = async () => context.editUnlocked;
+  context.viewCampoAnimal(selected);
+  assert.match(node('#modalbody').innerHTML, /Editar ficha/);
+  await node('#campo-edit').onclick();
+  assert.doesNotMatch(node('#modalbody').innerHTML, /id="raw"/);
+  context.editUnlocked = true;
+  await node('#campo-edit').onclick();
+  node('#raw').value = JSON.stringify({...selected, tagNumber: 'OUTRO'});
+  node('#apply').onclick();
+  assert.match(node('#edit-error').textContent, /brinco/);
+  node('#raw').value = JSON.stringify({...selected, breed: 'Braford'});
+  context.save = () => { throw Error('Falha de gravação'); };
+  node('#apply').onclick();
+  assert.equal(JSON.stringify(context.db), original);
+  assert.equal(node('#edit-error').textContent, 'Falha de gravação');
+  context.save = () => {};
+  node('#apply').onclick();
+  assert.equal(context.db.animals[3].breed, undefined);
+  assert.equal(context.db.animals[4].breed, 'Braford');
+  assert.match(node('#modalbody').innerHTML, /Brinco B01 \[3\][\s\S]*Braford/);
+  assert.match(node('#campo-list').innerHTML, /Braford/);
+  assert.equal(node('#campo-filter').value, 'presente');
+  assert.equal(node('#campo-search').value, 'B01');
 });
 
 for (const tab of ['individual', 'sessao']) {
