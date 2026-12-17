@@ -264,7 +264,7 @@ function excelPackage(names, format, tables = false) {
   const ns='http://schemas.openxmlformats.org/', rel=ns+'officeDocument/2006/relationships', main=ns+'spreadsheetml/2006/main';
   const relationships=items=>'<Relationships xmlns="'+ns+'package/2006/relationships">'+items.map(([id,type,target])=>'<Relationship Id="'+id+'" Type="'+rel+'/'+type+'" Target="'+target+'"/>').join('')+'</Relationships>';
   const tableTypes = tables ? names.map((_,i) => '<Override PartName="/xl/tables/table'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/>').join('') : '';
-  const definedNames = tables ? '<definedNames><definedName name="ListaLotes">Lotes[Nº do Lote]</definedName></definedNames>' : '';
+  const definedNames = format.lotCount ? '<definedNames><definedName name="ListaLotes">Animais!$M$1:$M$'+format.lotCount+'</definedName></definedNames>' : '';
   const files={
     '[Content_Types].xml':'<Types xmlns="'+ns+'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+names.map((_,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+tableTypes+'</Types>',
     '_rels/.rels':relationships([['r1','officeDocument','xl/workbook.xml']]),

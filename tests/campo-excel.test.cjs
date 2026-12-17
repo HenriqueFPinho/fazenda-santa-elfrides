@@ -41,7 +41,7 @@ const animal = {
   baths:[{day:'2026-11-15'},{day:'2026-12-05'}]
 };
 
-test('Campo exporta as seis tabelas com datas, pesos, listas e todos os eventos dos brincos repetidos',async()=>{
+test('Campo exporta as cinco tabelas com datas, pesos, listas e todos os eventos dos brincos repetidos',async()=>{
   const animals = [animal,{...animal,id:'007 [2]',lot:'002',breed:'Devon',weights:[{day:'2026-12-01',kg:456}]}];
   const original = structuredClone(animals);
   const {ctx,$} = setup(animals);
@@ -61,12 +61,21 @@ test('Campo exporta as seis tabelas com datas, pesos, listas e todos os eventos 
   assert.match(sheet(2),/>007</);
   assert.match(sheet(2),/E2"[^>]*><v>46368</);
   assert.match(sheet(2),/D3"[^>]*><v>323.75</);
-  assert.match(sheet(2),/ref="A4" location="'Animais'!A3"/);
+  for (const [i,last] of [[2,4],[3,5],[4,5]]) {
+    const rows = [...sheet(i).matchAll(/<c r="A(\d+)" [^>]*t="inlineStr"><is><t[^>]*>007<\/t>/g)];
+    assert.deepEqual(rows.map(m=>Number(m[1])),Array.from({length:last-1},(_,j)=>j+2));
+    assert.doesNotMatch(sheet(i),/<hyperlink|<f[ >]/);
+  }
   assert.match(table(3),/ref="A1:F5"/);
   assert.match(table(4),/ref="A1:D5"/);
   assert.match(table(5),/ref="A1:J2"/);
   assert.doesNotMatch(sheet(5),/>007</);
-  for (const lot of ['001','002','003']) assert.ok(sheet(6).includes('>'+lot+'<'));
+  assert.equal(sheet(6),undefined);
+  assert.equal(table(6),undefined);
+  assert.doesNotMatch(Object.values(files).join(''),/name="Lotes"|aba Lotes|Lotes\[|sheet6|table6/);
+  assert.match(files['xl/workbook.xml'],/Animais!\$M\$1:\$M\$4/);
+  assert.match(sheet(1),/<col min="13" [^>]*hidden="1"/);
+  for (const lot of ['001','002','003']) assert.ok(sheet(1).includes('>'+lot+'<'));
   for (let i=1;i<=5;i++) assert.match(sheet(i),/ListaLotes/);
   assert.match(files['xl/styles.xml'],/kg/);
   assert.match(files['xl/styles.xml'],/R\$/);
@@ -93,4 +102,14 @@ test('Exportações individuais e de lotes continuam independentes do modelo de 
   assert.equal(ctx.file.name,'Lotes.xlsx');
   const lots = await entries(ctx.file.blob);
   assert.match(lots['xl/worksheets/sheet2.xml'],/>007</);
+});
+
+test('Campo mantém o último brinco como texto mesmo com caracteres de fórmula', async()=>{
+  const {ctx} = setup([]);
+  const files = await entries(ctx.campoWorkbook([animal,{...animal,tagNumber:'=1+1'}]));
+  for (const n of [2,3,4]) {
+    const sheet = files['xl/worksheets/sheet'+n+'.xml'];
+    assert.match(sheet,/<c r="A5" [^>]*t="inlineStr"><is><t[^>]*>=1\+1<\/t>/);
+    assert.doesNotMatch(sheet,/<hyperlink|<f[ >]/);
+  }
 });

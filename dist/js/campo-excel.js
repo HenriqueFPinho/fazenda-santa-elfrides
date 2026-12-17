@@ -6,23 +6,18 @@ function campoWorkbook(animals) {
     Pesagens: [[...tag,'Peso (kg)','Data']],
     Vacinas: [[...tag,'Data de aplicação','Vacina','Próxima dose']],
     Banhos: [[...tag,'Data do banho']],
-    Movimentações: [[...tag,'Evento','Data','Tipo','Motivo ou detalhe','Destinatário ou origem','Valor (R$)','Preço do kg (R$)']],
-    Lotes: [['Nº do Lote'],['Não informado']]
+    Movimentações: [[...tag,'Evento','Data','Tipo','Motivo ou detalhe','Destinatário ou origem','Valor (R$)','Preço do kg (R$)']]
   };
-  const links = {};
   const lots = new Set(allLots().map(lot => lot.id));
   const day = value => validDate(value) ? Date.parse(value+'T00:00:00Z')/86400000+25569 : value;
   const number = value => hasInfo(value) && Number.isFinite(Number(value)) ? Number(value) : value;
-  const key = a => JSON.stringify([a.tagNumber || a.id, a.tagColor || '']);
-  const counts = new Map();
-  for (const a of animals) counts.set(key(a), (counts.get(key(a)) || 0) + 1);
 
   for (const a of animals) {
     const ids = animalLots(a);
     ids.forEach(id => lots.add(id));
-    const identity = [a.tagNumber || a.id, a.tagColor, ids.join(', ')];
+    const identity = [String(a.tagNumber || a.id), a.tagColor, ids.join(', ')];
     const sex = a.sex === 'F' ? 'Fêmea' : a.sex === 'M' ? 'Macho' : a.sex;
-    const animalRow = sheets.Animais.push([...identity, a.age, sex, a.breed, day(a.arrival), a.origin, a.from,
+    sheets.Animais.push([...identity, a.age, sex, a.breed, day(a.arrival), a.origin, a.from,
       number(a.entryPriceKg), statusLabel(animalStatus(a))]);
     const {Cadastro, ...history} = animalSheets(a, day);
     for (const [name, [, ...records]] of Object.entries(history)) {
@@ -30,31 +25,24 @@ function campoWorkbook(animals) {
         let data = record;
         if (name === 'Pesagens') data = [number(record[1]),record[0]];
         if (name === 'Movimentações') data = [...record.slice(0,5),number(record[5]),number(record[6])];
-        const row = sheets[name].push([...identity,...data]);
-        if (counts.get(key(a)) > 1) {
-          const details = [identity[2] && 'Lote '+identity[2], a.breed, a.age && a.age+' meses', sex, a.origin, a.from, a.arrival && date(a.arrival)];
-          (links[name] ??= []).push({cell:'A'+row, animalRow, label:details.filter(Boolean).join(' · ') || 'Abrir cadastro original em Animais'});
-        }
-        if (name === 'Pesagens' && record[2]) {
-          (links[name] ??= []).push({cell:'E'+row, animalRow, label:'Momento do registro · '+record[2]});
-        }
+        sheets[name].push([...identity,...data]);
       }
     }
   }
-  for (const id of [...lots].sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true}))) sheets.Lotes.push([id]);
-  return campoExcelFile(sheets, links);
+  const lotOptions = [...lots].sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true}));
+  return campoExcelFile(sheets, ['Não informado', ...lotOptions]);
 }
 
 function campoExcelStyles() {
-  const styles = ['header','text','plain','date','money','kg','note'];
+  const styles = ['header','text','plain','date','money','kg'];
   const colors = ['356854','FFFFFF','F6F8F9'];
   const xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
   for (const fill of [3,4]) {
-    for (const [index,fmt] of [0,49,0,164,165,166,0].entries()) {
+    for (const [index,fmt] of [0,49,0,164,165,166].entries()) {
       const type = styles[index];
-      const title = type === 'header', note = type === 'note';
-      const align = title ? 'center' : ['text','note'].includes(type) ? 'left' : 'right';
-      xfs.push(`<xf numFmtId="${fmt}" fontId="${title?1:0}" fillId="${title?2:note?0:fill}" borderId="${note?0:1}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${align}" vertical="center" wrapText="1"/></xf>`);
+      const title = type === 'header';
+      const align = title ? 'center' : type === 'text' ? 'left' : 'right';
+      xfs.push(`<xf numFmtId="${fmt}" fontId="${title?1:0}" fillId="${title?2:fill}" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${align}" vertical="center" wrapText="1"/></xf>`);
     }
   }
   const xml = `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
@@ -88,31 +76,26 @@ function campoValidation(kind, letter, end, name) {
   } else if (kind === 'money') {
     type = 'custom'; formula = `AND(COUNT(${ref})=1,${ref}>=0,ROUND(${ref},2)=${ref},LEFT(CELL("format",${ref}),1)<>"D")`;
     error = 'Digite um valor em reais com até duas casas decimais.';
-  } else if (kind === 'lotNumber') {
-    type = 'custom'; formula = 'AND(LEN(A3)=3,A3=TEXT(VALUE(A3),"000"),VALUE(A3)>0,COUNTIF($A$3:$A$1001,A3)=1,A2<>"")';
-    error = 'Use um número único de 001 a 999, sem pular linhas.';
   } else return '';
-  const range = kind === 'lotNumber' ? 'A3:A1001' : `${ref}:${letter}${end}`;
-  const prompt = kind==='lot' ? 'Cadastre novos números na aba Lotes.' :
+  const range = `${ref}:${letter}${end}`;
+  const prompt = kind==='lot' ? 'Escolha um lote ou digite o número com três dígitos.' :
     letter==='D' && ['Banhos','Vacinas'].includes(name) ? 'Adicione cada evento em uma nova linha e repita o brinco, a cor e o lote para preservar as datas anteriores.' : '';
   const tip = prompt ? ` showInputMessage="1" prompt="${prompt}"` : '';
-  return `<dataValidation${tip} type="${type}"${operator} sqref="${range}" allowBlank="1" showErrorMessage="1" errorStyle="stop" errorTitle="Valor inválido" error="${error}"><formula1>${excelText(formula)}</formula1>${formula2 ? `<formula2>${formula2}</formula2>` : ''}</dataValidation>`;
+  return `<dataValidation${tip} type="${type}"${operator} sqref="${range}" allowBlank="1" showErrorMessage="${kind==='lot'?0:1}" errorStyle="stop" errorTitle="Valor inválido" error="${error}"><formula1>${excelText(formula)}</formula1>${formula2 ? `<formula2>${formula2}</formula2>` : ''}</dataValidation>`;
 }
 
-function campoExcelFile(sheets, links) {
+function campoExcelFile(sheets, lotOptions) {
   const common = [['text',24],['color',19],['lot',20]];
   const columns = {
     Animais:[...common,['age',23],['sex',15],['breed',20],['date',19],['origin',22],['plain',25],['money',23],['plain',19]],
     Pesagens:[...common,['kg',17],['date',19]],
     Vacinas:[...common,['date',22],['plain',27],['date',20]],
     Banhos:[...common,['date',22]],
-    Movimentações:[...common,['plain',20],['date',19],['plain',18],['plain',34],['plain',33],['money',18],['money',21]],
-    Lotes:[['lotNumber',24]]
+    Movimentações:[...common,['plain',20],['date',19],['plain',18],['plain',34],['plain',33],['money',18],['money',21]]
   };
-  const notes = ['Como preencher os lotes','Cadastre um número de três dígitos na próxima linha livre da coluna A.','Adicione um lote por linha, sem pular linhas. Os números ficam disponíveis nas listas das demais abas.','Sem lote definido, deixe o campo em branco ou escolha “Não informado”.'];
   const names = Object.keys(sheets);
   const {xml,styleId} = campoExcelStyles();
-  const {files,main,rel,relationships} = excelPackage(names,{styles:xml,theme:excelLayouts.Cadastro.theme},true);
+  const {files,main,rel,relationships} = excelPackage(names,{styles:xml,theme:excelLayouts.Cadastro.theme,lotCount:lotOptions.length},true);
   const col = index => String.fromCharCode(65+index);
   const cell = (address, value, type, row) => {
     const attrs = `r="${address}" s="${styleId(type,row)}"`;
@@ -122,7 +105,8 @@ function campoExcelFile(sheets, links) {
   };
 
   names.forEach((name, index) => {
-    const id = index+1, rows = sheets[name], fields = columns[name], lots = name === 'Lotes';
+    const id = index+1, rows = sheets[name], fields = columns[name];
+    const options = name === 'Animais' ? lotOptions : [];
     const last = Math.max(2, rows.length), end = Math.max(1000,last+1);
     const table = name === 'Movimentações' ? 'Movimentacoes' : name;
     const range = `A1:${col(fields.length-1)}${last}`;
@@ -131,24 +115,23 @@ function campoExcelFile(sheets, links) {
     files[`xl/worksheets/_rels/sheet${id}.xml.rels`] = relationships([['t1','table',`../tables/table${id}.xml`]]);
     const rules = fields.map(([kind],j)=>campoValidation(kind,col(j),end,name)).filter(Boolean);
     const widths = fields.map(([,width],j)=>`<col min="${j+1}" max="${j+1}" width="${width}" customWidth="1"/>`);
-    if (lots) widths.push('<col min="3" max="3" width="72" customWidth="1"/>');
+    // M fica fora da tabela de animais e alimenta a lista de lotes das cinco abas.
+    if (options.length) widths.push('<col min="13" max="13" width="12" customWidth="1" hidden="1"/>');
     const data = [];
-    for (let r=1; r<=Math.max(last+1,lots?notes.length:0); r++) {
-      const cells = fields.map(([kind],j)=>{
-        const type = ['text','color','lot','lotNumber'].includes(kind) ? 'text' : ['date','money','kg'].includes(kind) ? kind : 'plain';
+    for (let r=1; r<=Math.max(last,options.length); r++) {
+      const cells = r>last ? [] : fields.map(([kind],j)=>{
+        const type = ['text','color','lot'].includes(kind) ? 'text' : ['date','money','kg'].includes(kind) ? kind : 'plain';
         return cell(col(j)+r,rows[r-1]?.[j],r===1?'header':type,r);
       });
-      if (lots && r<=notes.length) cells.push(cell('C'+r,notes[r-1],'note',r));
-      data.push(`<row r="${r}" ht="${r===1?37:lots&&r<=notes.length?39:22.5}" customHeight="1">${cells.join('')}</row>`);
+      if (r<=options.length) cells.push(cell('M'+r,options[r-1],'text',r));
+      data.push(`<row r="${r}" ht="${r===1?37:22.5}" customHeight="1">${cells.join('')}</row>`);
     }
-    const hints = (links[name] || []).map(link=>`<hyperlink ref="${link.cell}" location="'Animais'!A${link.animalRow}" tooltip="${excelText(link.label.slice(0,240))}"/>`);
     const match = [...'ABCDEFGHI'].map(c=>`$${c}$2:$${c}$${end},"="&$${c}2`).join(',');
     const duplicates = name === 'Animais' ? `<conditionalFormatting sqref="A2:B${end}"><cfRule type="expression" dxfId="3" priority="1"><formula>${excelText(`AND($A2<>"",COUNTIFS(${match})>1)`)}</formula></cfRule></conditionalFormatting>` : '';
     files[`xl/worksheets/sheet${id}.xml`] = `<worksheet xmlns="${main}" xmlns:r="${rel}">
       <sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
       <cols>${widths.join('')}</cols><sheetData>${data.join('')}</sheetData>${duplicates}
       <dataValidations count="${rules.length}">${rules.join('')}</dataValidations>
-      ${hints.length?`<hyperlinks>${hints.join('')}</hyperlinks>`:''}
       <pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/>
       <tableParts count="1"><tablePart r:id="t1"/></tableParts></worksheet>`;
   });
