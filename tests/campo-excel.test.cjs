@@ -153,3 +153,17 @@ test('Excel distingue número e cor iguais por características em cada evento d
     assert.match(Object.values(file).join(''), /Devon/);
   }
 });
+
+test('filtrar a situação preserva a identificação do brinco na exportação', async()=>{
+  const sold = {...animal,id:'007 [2]',exit:{reason:'Venda',recipient:'Comprador',day:'2026-12-15',amount:3000}};
+  const {ctx,$} = setup([animal,sold]);
+  $('#campo-filter').value='vendido';
+  ctx.updateCampo();
+  $('#campo-export').onclick();
+  const files=await entries(ctx.file.blob);
+  assert.match(files['xl/comments1.xml'],/Registro 2 de 2/);
+  assert.match(files['xl/comments2.xml'],/Registro 2 de 2/);
+  assert.match(files['xl/comments5.xml'],/Registro 2 de 2/);
+  assert.doesNotMatch(files['xl/comments1.xml'],/Registro 1 de 2/);
+  assert.match(files['xl/tables/table1.xml'],/ref="A1:K2"/);
+});

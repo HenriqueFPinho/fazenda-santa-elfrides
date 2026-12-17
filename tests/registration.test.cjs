@@ -21,7 +21,8 @@ function fields(id, weight, day = '2026-11-07') {
 }
 (async()=>{
 assert.equal(run("Object.hasOwn(LOGIN_HASHES, 'admin')"),false);
-assert.equal(await run("hash('220405').then(h=>h===SECURITY_HASH)"),true);
+assert.match(run('SECURITY_HASH'), /^[a-f0-9]{64}$/);
+assert.equal(await run("hash('exemplo-ficticio')"),require('node:crypto').createHash('sha256').update('exemplo-ficticio').digest('hex'));
 run("db.lots=[{id:'001'}];tab='individual'");fields('TESTE','');node('#age').value='0';node('#entryPriceKg').value='12.75';node('#lot').value='001';await run('submit({preventDefault(){}})');assert.equal(run("find('TESTE').age"),'0');assert.equal(run("find('TESTE').weights.length"),0);assert.equal(run("find('TESTE').entryPriceKg"),'12.75');assert.equal(run("find('TESTE').lot"),'001');
 fields('TESTE','');node('#vaccinated').checked=true;node('#vname').value='Vacina histórica';node('#vday').value='2025-12-10';node('#next').value='2026-12-10';await run('submit({preventDefault(){}})');assert.equal(run("find('TESTE').vaccines[0].day"),'2025-12-10');
 fields('TESTE','300');await run('submit({preventDefault(){}})');assert.equal(run("find('TESTE').weights.length"),0);

@@ -118,6 +118,26 @@ function lookup(selected) {
   }
 }
 
+// As sessões antigas só guardavam data e peso. Use o horário da pesagem quando disponível.
+function sessionAfterEdit(session, original, updated) {
+  const previous = [...original.weights];
+  const remaining = [...updated.weights];
+  const same = (a,b) => a.day === b.day && a.kg === b.kg;
+  return session.flatMap(row => {
+    if (row.id !== original.id) return [row];
+    const index = previous.findLastIndex(w => row.time ? w.time === row.time : same(w,row));
+    if (index < 0) return [row];
+    const [old] = previous.splice(index,1);
+    let match = old.time ? remaining.findIndex(w => w.time === old.time) : -1;
+    if (match < 0) match = remaining.findIndex(w => (!old.time || !w.time) && same(w,old));
+    if (match < 0 && !old.time && original.weights.length === updated.weights.length)
+      match = remaining.indexOf(updated.weights[original.weights.indexOf(old)]);
+    if (match < 0) return [];
+    const [weight] = remaining.splice(match,1);
+    return [{...row, day:weight.day, kg:weight.kg, time:weight.time}];
+  });
+}
+
 async function editAnimal(animal, onSaved, onBack) {
   if (!canManageAnimal()) return;
   if (!(await authorize())) {
@@ -132,7 +152,6 @@ async function editAnimal(animal, onSaved, onBack) {
       <button type="button" id="apply">Salvar alterações</button>
       ${onBack ? '<button type="button" id="edit-back">Voltar</button>' : ""}
     </div>`);
-  $("#modal").scrollTop = 0;
   if (onBack) {
     $("#modal-close").hidden = true;
     $("#edit-back").onclick = onBack;
@@ -145,7 +164,10 @@ async function editAnimal(animal, onSaved, onBack) {
       updated = validateAnimal({id: animal.id, ...JSON.parse($("#raw").value)});
       if (updated.id !== animal.id || updated.tagNumber !== animal.tagNumber)
         throw Error("O brinco não pode ser alterado.");
-      db = {...db, animals: db.animals.map(item => item.id === animal.id ? updated : item)};
+      db = {...db,
+        animals: db.animals.map(item => item.id === animal.id ? updated : item),
+        session: sessionAfterEdit(db.session, animal, updated),
+      };
       save();
     } catch (error) {
       db = previous;
@@ -162,7 +184,7 @@ async function editAnimal(animal, onSaved, onBack) {
 function confirmDeleteAnimal(a) {
   if (!canManageAnimal()) return;
   modal(
-    `<h2>Excluir todas as informações?</h2><p>Deseja excluir todas as informações do animal <b>${esc(animalLabel(a))}</b>?</p><p>Serão apagados o cadastro, as pesagens, as vacinas e o registro de saída. Esta ação não pode ser desfeita pelo site.</p><div class="actions"><button id="confirm-delete-animal" class="danger-button">Excluir animal</button><button id="cancel-delete-animal">Voltar</button></div>`,
+    `<h2>Excluir todas as informações?</h2><p>Deseja excluir todas as informações do animal <b>${esc(animalDescription(a))}</b>?</p><p>Serão apagados o cadastro, as pesagens, as vacinas e o registro de saída. Esta ação não pode ser desfeita pelo site.</p><div class="actions"><button id="confirm-delete-animal" class="danger-button">Excluir animal</button><button id="cancel-delete-animal">Voltar</button></div>`,
   );
   $("#modal-close").hidden = true;
   $("#cancel-delete-animal").onclick = () => $("#modal").close();
@@ -180,7 +202,8 @@ function confirmDeleteAnimal(a) {
       return;
     }
     $("#modal").close();
-    lookup();
+    // Não abra outra ficha com o mesmo brinco depois da exclusão.
+    render();
     toast("Animal e todos os seus registros excluídos.");
   };
 }
@@ -225,9 +248,8 @@ function excelZip(files) {
   return new Blob([...parts,...directory,end.bytes]);
 }
 
-function animalSheets(a, day = v => v ? date(v) : '') {
+function animalHistorySheets(a, day) {
   const sheets = {
-    Cadastro:[['Campo','Informação'],['Brinco',animalTag(a)],['Categoria',cat(a)],['Cor do brinco',a.tagColor],['Idade (em meses)',a.age],['Sexo',a.sex],['Raça',a.breed],['Data de entrada',day(a.arrival)],['Origem',a.origin],['Propriedade de origem',a.from],['Preço do kg de entrada (R$)',hasInfo(a.entryPriceKg)?Number(a.entryPriceKg):''],['Lotes',animalLots(a).join(', ')],['Situação',statusLabel(animalStatus(a))]],
     Pesagens:[['Data','Peso (kg)','Momento do registro'],...a.weights.map(r=>[day(r.day),r.kg,r.time])],
     Vacinas:[['Data de aplicação','Vacina','Próxima dose'],...a.vaccines.map(v=>[day(v.day),v.name,day(v.next)])],
     Banhos:[['Data do banho'],...(a.baths||[]).map(r=>[day(r.day)])],
@@ -242,8 +264,11 @@ function animalSheets(a, day = v => v ? date(v) : '') {
 }
 
 function animalWorkbook(a) {
-  const sheets = animalSheets(a);
   const day = v => v ? date(v) : '';
+  const sheets = {
+    Cadastro:[['Campo','Informação'],['Brinco',animalTag(a)],['Categoria',cat(a)],['Cor do brinco',a.tagColor],['Idade (em meses)',a.age],['Sexo',a.sex],['Raça',a.breed],['Data de entrada',day(a.arrival)],['Origem',a.origin],['Propriedade de origem',a.from],['Preço do kg de entrada (R$)',hasInfo(a.entryPriceKg)?Number(a.entryPriceKg):''],['Lotes',animalLots(a).join(', ')],['Situação',statusLabel(animalStatus(a))]],
+    ...animalHistorySheets(a, day)
+  };
   const history = [
     ...a.weights.map(r => [r.day, 'Pesagem', r.kg, '', '', r.time]),
     ...(a.baths || []).map(r => [r.day, 'Banho']),
@@ -252,7 +277,7 @@ function animalWorkbook(a) {
   sheets.Cadastro.push([], ['Histórico de manejo'], ['Data', 'Registro', 'Peso (kg)', 'Vacina', 'Próxima dose', 'Momento do registro']);
   for (const [when, ...details] of history) sheets.Cadastro.push([day(when), ...details]);
   if (!history.length) sheets.Cadastro.push(['Nenhuma pesagem, banho ou vacinação registrada.']);
-  const text = excelTagNotes(db.animals).get(a.id);
+  const text = excelTagNotes().get(a.id);
   return workbook(sheets, text ? {Cadastro:[{column:1, row:2, text}]} : {});
 }
 
@@ -279,10 +304,10 @@ function excelPackage(names, format, tables = false) {
 }
 
 // As notas pertencem à exportação. A coluna do brinco continua sendo texto simples.
-function excelTagNotes(animals) {
+function excelTagNotes(animals = []) {
   const groups = new Map(), notes = new Map();
-  for (const a of animals) {
-    const key = JSON.stringify([animalTag(a), a.tagColor || ""]);
+  for (const a of new Set([...db.animals, ...animals])) {
+    const key = JSON.stringify([animalTag(a).toUpperCase(), a.tagColor || ""]);
     if (!groups.has(key)) groups.set(key, new Map());
     groups.get(key).set(a.id, a);
   }
@@ -291,7 +316,7 @@ function excelTagNotes(animals) {
     const profiles = new Map();
     for (const a of group.values()) {
       const traits = animalTraits(a);
-      if (a.lotColor) traits.push("Cor do lote " + a.lotColor);
+      if (hasInfo(a.lotColor)) traits.push("Cor do lote " + a.lotColor);
       const details = [animalLabel(a), traits.join(" · ") || "Sem outros dados cadastrais"].join("\n");
       if (!profiles.has(details)) profiles.set(details, []);
       profiles.get(details).push(a);

@@ -6,7 +6,7 @@ let db = {animals: [], session: []};
 const STORAGE_KEY = "campo-v1";
 try {
   storedData = localStorage.getItem(STORAGE_KEY);
-  if (storedData) db = JSON.parse(storedData);
+  if (storedData !== null) db = JSON.parse(storedData);
   if (!db || !Array.isArray(db.animals) || !Array.isArray(db.session)) throw Error("Formato inválido.");
 } catch (error) {
   storageError = error;

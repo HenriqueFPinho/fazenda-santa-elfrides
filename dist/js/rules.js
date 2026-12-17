@@ -11,20 +11,25 @@ function profileUpdates(animal, values, unlocked) {
   return updates;
 }
 
+function validAmount(value) {
+  return (typeof value === "number" || typeof value === "string") &&
+    hasInfo(value) && Number.isFinite(Number(value)) && Number(value) >= 0;
+}
+
 function validateExit(values) {
   const { reason, detail, recipient, day, amount } = values;
   if (!["Morte", "Venda", "Transferência"].includes(reason))
     throw Error("Selecione o motivo da saída.");
   if (!validDate(day)) throw Error("Informe a data.");
-  if (reason !== "Venda" && !detail.trim()) throw Error("Informe o motivo.");
-  if (reason !== "Morte" && !recipient.trim())
+  if (reason !== "Venda" && (typeof detail !== "string" || !detail.trim())) throw Error("Informe o motivo.");
+  if (reason !== "Morte" && (typeof recipient !== "string" || !recipient.trim()))
     throw Error("Informe o destinatário.");
   if (
     reason === "Venda" &&
-    (amount === "" || !Number.isFinite(Number(amount)) || Number(amount) < 0)
+    !validAmount(amount)
   )
     throw Error("Informe um valor de venda válido.");
-  if (reason === "Venda" && hasInfo(values.priceKg) && (!Number.isFinite(Number(values.priceKg)) || Number(values.priceKg) < 0)) throw Error("Informe um preço por quilo de saída válido.");
+  if (reason === "Venda" && hasInfo(values.priceKg) && !validAmount(values.priceKg)) throw Error("Informe um preço por quilo de saída válido.");
   return {
     ...(reason === "Venda" && hasInfo(values.priceKg) ? {priceKg: Number(values.priceKg)} : {}),
     reason,

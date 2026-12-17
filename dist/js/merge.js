@@ -22,7 +22,7 @@ function mergePlan(first, second, choices) {
     const [a,b] = pair;
     if (key === "tagNumber" && a !== b) {
       const owner = choose(key, mergeLabels[key], [first, second],pair);
-      merged.tagNumber = owner.tagNumber || owner.id;
+      merged.tagNumber = animalTag(owner);
       merged.id = owner.id;
     } else if (hasInfo(a) && hasInfo(b) && JSON.stringify(a) !== JSON.stringify(b)) {
       merged[key] = choose(key, mergeLabels[key], pair, pair.map(display));
@@ -31,8 +31,8 @@ function mergePlan(first, second, choices) {
   for (const kind of ["weights","vaccines"]) {
     merged[kind] = [];
     const weight = kind === "weights";
-    const key = r => weight ? String(r.kg) : r.next || "";
-    const describe = r => weight ? r.kg+" kg" : r.name+" · Próxima dose: "+(r.next ? date(r.next) : "não informada");
+    const key = r => weight ? JSON.stringify([r.kg, r.time || ""]) : r.next || "";
+    const describe = r => weight ? r.kg+" kg"+(r.time ? " · "+r.time : "") : r.name+" · Próxima dose: "+(r.next ? date(r.next) : "não informada");
     const records = new Map();
     for (const [side, animal] of [first,second].entries()) {
       for (const row of animal[kind]) {
@@ -42,6 +42,10 @@ function mergePlan(first, second, choices) {
       }
     }
     for (const [group, sides] of records) {
+      if (!sides[0].length || !sides[1].length) {
+        merged[kind].push(...sides[0], ...sides[1]);
+        continue;
+      }
       const knownDates = new Set(sides.flat().map(row => row.next).filter(Boolean));
       const next = !weight && knownDates.size === 1 ? knownDates.values().next().value : "";
       const [a,b] = sides.map(rows => unique(rows.map(row =>
@@ -50,13 +54,13 @@ function mergePlan(first, second, choices) {
       const keysA = new Set(a.map(key)), keysB = new Set(b.map(key));
       const left = a.filter(r=>!keysB.has(key(r))), right = b.filter(r=>!keysA.has(key(r)));
       const common = a.filter(r=>keysB.has(key(r)));
-      if (a.length && b.length && (left.length || right.length)) {
+      if (left.length || right.length) {
         const pair = [left,right];
         const title = (weight ? "Pesagem" : a[0].name) + " de " + date(a[0].day);
         const keep = choose(kind+group,title,pair,
           [a,b].map(rows=>rows.map(describe).join(" / ")));
         merged[kind].push(...common,...keep);
-      } else merged[kind].push(...common,...left,...right);
+      } else merged[kind].push(...common);
     }
   }
   merged.baths = unique([...(first.baths||[]),...(second.baths||[])],r=>r.day);
@@ -65,16 +69,15 @@ function mergePlan(first, second, choices) {
 }
 
 function mergedDatabase(data, a, b, merged) {
-  const valid = new Set(merged.weights.map(r=>JSON.stringify([r.day,r.kg])));
-  const seen = new Set();
+  const remaining = [...merged.weights];
   const session = [];
   for (const row of data.session) {
     if (row.id !== a.id && row.id !== b.id) { session.push(row); continue; }
-    const key = JSON.stringify([row.day,row.kg]);
-    if (valid.has(key) && !seen.has(key)) {
-      seen.add(key);
-      session.push({...row,id:merged.id});
-    }
+    const index = remaining.findIndex(w =>
+      row.day === w.day && row.kg === w.kg && (!row.time || row.time === w.time));
+    if (index < 0) continue;
+    const [weight] = remaining.splice(index,1);
+    session.push({...row,id:merged.id,time:weight.time});
   }
   return {...data, session, animals:data.animals.filter(x=>x!==b).map(x=>x===a?merged:x)};
 }
@@ -84,7 +87,7 @@ function openAnimalMerge() {
   if (!allowed()) return;
   const records = db.animals.slice();
   const snapshot = JSON.stringify(db);
-  const label = a => [animalLabel(a),a.breed,a.sex,a.origin,animalLots(a).map(id=>"Lote "+id).join(", ")].filter(Boolean).join(" · ");
+  const label = animalDescription;
   const buttons = (next, back=true) => '<div class="actions"><button type="button" class="primary" id="merge-next">'+next+'</button>'+(back ? '<button type="button" id="merge-back">Voltar</button>' : '')+' <button type="button" id="merge-cancel">Cancelar</button></div>';
   let a,b,choices = {};
   function wire(back,next) {
@@ -109,7 +112,7 @@ function openAnimalMerge() {
     const q = questions[i];
     if (q) {
       modal('<h2>Escolha qual registro manter</h2><p><strong>'+esc(q.title)+'</strong></p>'+
-        q.labels.map((v,j)=>'<label class="merge-choice"><input type="radio" name="merge-choice" value="'+j+'" '+(choices[q.key]===j?'checked':'')+'><span>Ficha '+(j+1)+' ('+esc(animalLabel([a,b][j]))+') · '+esc(v)+'</span></label>').join("")+'<p id="merge-error" role="alert"></p>'+buttons("Continuar"));
+        q.labels.map((v,j)=>'<label class="merge-choice"><input type="radio" name="merge-choice" value="'+j+'" '+(choices[q.key]===j?'checked':'')+'><span>Ficha '+(j+1)+' ('+esc(label([a,b][j]))+') · '+esc(v)+'</span></label>').join("")+'<p id="merge-error" role="alert"></p>'+buttons("Continuar"));
       wire(()=>i ? review(i-1) : select(),()=>{
         const choice=$('input[name="merge-choice"]:checked');
         if (!choice) { $("#merge-error").textContent="Selecione o registro que deseja manter."; return; }

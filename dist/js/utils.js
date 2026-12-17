@@ -21,7 +21,8 @@ const date = (s) =>
 
 const sort = (a) => [...a.weights].sort((a, b) => a.day.localeCompare(b.day));
 
-const last = (a) => sort(a).at(-1);
+const last = (a) => a.weights.reduce((latest, row) =>
+  !latest || row.day >= latest.day ? row : latest, undefined);
 
 const cat = (a) =>
   !hasInfo(a.age)
@@ -32,17 +33,19 @@ const cat = (a) =>
         ? "Novilha"
         : a.sex === "F"
           ? "Vaca"
-          : "Boi";
+          : a.sex === "M" ? "Boi" : "Não informada";
 
-const due = () =>
-  db.animals.reduce(
-    (n, a) => n + a.vaccines.filter((v) => v.next && v.next <= today()).length,
-    0,
-  );
+function due() {
+  const day = today();
+  return db.animals.reduce((count, animal) =>
+    animal.exit ? count : count + animal.vaccines.filter(v => v.next && v.next <= day).length, 0);
+}
 
 // O sufixo numérico pertence à chave interna, inclusive em backups sem tagNumber.
 function animalTag(animal) {
-  return String(animal.tagNumber || animal.id).replace(/\s*\[\d+\]$/, "");
+  const tag = hasInfo(animal.tagNumber) ? animal.tagNumber : animal.id;
+  const text = String(tag).trim();
+  return text.replace(/\s*\[\d+\]$/, "") || text;
 }
 
 function animalLabel(animal) {
@@ -59,7 +62,8 @@ function animalTraits(a) {
 }
 
 function animalsWithTag(tag) {
-  return db.animals.filter(a => animalTag(a) === tag);
+  const key = tag.trim().toUpperCase();
+  return key ? db.animals.filter(a => animalTag(a).toUpperCase() === key) : [];
 }
 
 function newAnimalId(tag) {
@@ -69,9 +73,15 @@ function newAnimalId(tag) {
   return key;
 }
 
+function animalDescription(animal) {
+  const weight = last(animal);
+  return [animalLabel(animal), ...animalTraits(animal),
+    weight && weight.kg + " kg em " + date(weight.day)].filter(Boolean).join(" · ");
+}
+
 function chooseAnimal(matches, select) {
   modal('<h2>Selecione a ficha do animal</h2>' + matches.map((a,i) =>
-    `<p><button type="button" data-choice="${i}">${[animalLabel(a), ...animalTraits(a)].map(esc).join(" · ")}</button></p>`
+    `<p><button type="button" data-choice="${i}">${esc(animalDescription(a))}</button></p>`
   ).join(""));
   $("#modalbody").querySelectorAll("[data-choice]").forEach(b => b.onclick = () => {
     $("#modal").close();

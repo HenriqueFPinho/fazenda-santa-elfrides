@@ -7,16 +7,15 @@ function testDataDate(baseDate, offsetDays) {
 }
 
 function createTestAnimals(baseDate) {
-  const breeds = ['Angus preto', 'Angus vermelho', 'Hereford', 'Braford', 'Brangus', 'Charolês', 'Devon', 'Outros'];
   const animals = [];
   for (let i = 1; i <= 40; i++) {
     const departed = i > 24;
     const animal = {
       tagColor: TAG_COLORS[(i-1) % TAG_COLORS.length],
       id: `DEMO${String(i).padStart(3,'0')}`,
-      age: ['0 a 12', '13 a 24', '25 a 36', '37+'][(i-1)%4],
+      age: AGE_RANGES[(i-1)%AGE_RANGES.length],
       sex: i % 2 ? 'F' : 'M',
-      breed: breeds[(i-1)%breeds.length],
+      breed: BREEDS[(i-1)%BREEDS.length],
       arrival: testDataDate(baseDate,-400-i),
       origin: ['Criação própria', 'Compra', 'Transferência'][(i-1)%3],
       from: `Propriedade fictícia ${String.fromCharCode(65+(i-1)%8)}`,

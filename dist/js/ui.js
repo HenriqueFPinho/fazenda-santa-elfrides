@@ -23,6 +23,7 @@ function modal(s) {
   $("#modal-close").textContent = "Fechar";
   $("#modal-close").hidden = false;
   $("#modalbody").innerHTML = s;
+  $("#modal").scrollTop = 0;
   if (!$("#modal").open) $("#modal").showModal();
 }
 
@@ -70,7 +71,7 @@ function render() {
     $("#searchbtn").onclick = () => lookup();
     $("#search").oninput = syncSearchColors;
     $("#search").onkeydown = e => {
-      if (e.key === "Enter") { e.preventDefault(); lookup(); }
+      if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); lookup(); }
     };
     $("#animal-search").oninput = () => {
       $("#pick-lot").value = "";
@@ -92,9 +93,9 @@ function render() {
       ${field("brinco", "Brinco do animal")}
       <label for="tag-color">Cor do brinco</label>
       <select id="tag-color" disabled></select>
-      <p id="tag-hint"></p>
+      <p id="tag-hint" aria-live="polite"></p>
       <button type="button" id="verify">Verificar brinco</button>
-      ${animalLotPicker()}${tab === "sessao" ? `<div class="fields">${field("weight", "Peso (kg)", "number")}${field("day", "Data", "date", db.lastWeighingDay || today())}</div>` : ""}${tab === "sessao" ? '<label id="complete-option" hidden><input type="checkbox" id="complete-profile">Completar cadastro</label>' : ""}<div id="profile-fields" ${tab === "sessao" ? "hidden" : ""}>${profileFields()}</div><label><input type="checkbox" id="vaccinated">${tab === "sessao" ? "Vacinado nesta pesagem" : "Adicionar vacinação"}</label><div id="vfields" hidden>${tab === "sessao" ? '<label><input type="checkbox" id="repeat-vaccine">Aplicar na próxima pesagem</label>' : ""}${field("vname", "Nome da vacina")}<div class="fields">${tab === "individual" ? field("vday", "Data que foi realizada", "date", today()) : ""}${field("next", "Próxima dose (opcional)", "date")}</div></div>${tab === "sessao" ? '<label><input type="checkbox" id="bathed">Gado banhado</label>' : ""}<div class="actions"><button class="primary" id="save-entry" type="button">Registrar</button></div></form>${tab === "sessao" ? '<div class="card"><h2>Nesta sessão</h2><div id="sessionrows"></div></div>' : ""}</div>`;
+      ${animalLotPicker()}${tab === "sessao" ? `<div class="fields">${field("weight", "Peso (kg)", "number")}${field("day", "Data", "date", db.lastWeighingDay || today())}</div>` : ""}${tab === "sessao" ? '<label id="complete-option" hidden><input type="checkbox" id="complete-profile">Completar cadastro</label>' : ""}<div id="profile-fields" ${tab === "sessao" ? "hidden" : ""}>${profileFields()}</div><label><input type="checkbox" id="vaccinated">${tab === "sessao" ? "Vacinado nesta pesagem" : "Adicionar vacinação"}</label><div id="vfields" hidden>${tab === "sessao" ? '<label><input type="checkbox" id="repeat-vaccine">Aplicar na próxima pesagem</label>' : ""}${field("vname", "Nome da vacina")}<div class="fields">${tab === "individual" ? field("vday", "Data que foi realizada", "date", today()) : ""}${field("next", "Próxima dose (opcional)", "date")}</div></div>${tab === "sessao" ? '<label><input type="checkbox" id="bathed">Gado banhado</label>' : ""}<div class="actions"><button class="primary" id="save-entry" type="submit">Registrar</button></div></form>${tab === "sessao" ? '<div class="card"><h2>Nesta sessão</h2><div id="sessionrows"></div></div>' : ""}</div>`;
   if (tab === "individual" && currentRole === "tecnico") $("#merge-animals").onclick = openAnimalMerge;
   $("#profile-legend").onclick = showProfileLegend;
   $("#entryPriceKg").min = "0";
@@ -188,14 +189,14 @@ function render() {
   };
   lock();
   syncEntryColors();
-  $("#tag-color").onchange = lock;
-  const resetEntry = (selectedColor = "") => {
+  function resetEntry(selectedColor = "") {
     lock();
     syncEntryColors(selectedColor);
     $("#pick-lot").value = "";
     $("#pick-animal").innerHTML = '<option value="">Selecione primeiro um lote</option>';
     $("#pick-animal").disabled = true;
-  };
+  }
+  $("#tag-color").onchange = () => resetEntry($("#tag-color").value);
   $("#new-animal").onchange = () => resetEntry();
   $("#brinco").oninput = () => {
     const sameDraft = $("#new-animal").checked && !$("#brinco").dataset.verified;
@@ -215,6 +216,11 @@ function render() {
     if (!id && !creating) {
       $("#entry .animal-lot-picker").open = true;
       $("#pick-lot").focus();
+      return;
+    }
+    if (creating && /\[\d+\]$/.test(id)) {
+      toast("Informe somente o brinco, sem a numeração entre colchetes.");
+      $("#brinco").focus();
       return;
     }
     if (!id) {
@@ -238,11 +244,16 @@ function render() {
       (color.disabled ? $("#brinco") : color).focus();
       return;
     }
+    const draft = $("#brinco").dataset;
+    if (draft.verified && (draft.recordId !== (animal?.id || "") || draft.color !== color.value)) lock();
+    $("#tag-hint").textContent = animal
+      ? animalDescription(animal) + (animal.weights.length ? "" : " · Sem pesagem anterior")
+      : "Novo cadastro · " + id + " · " + color.value;
     $("#brinco").dataset.recordId = animal?.id || "";
     $("#brinco").dataset.color = $("#tag-color").value;
     $("#brinco").dataset.verified = id;
     for (const k of visibleProfileKeys()) {
-      if (["age","breed"].includes(k)) fillProfileSelect(k, animal?.[k]);
+      if (["age","breed","origin"].includes(k)) fillProfileSelect(k, animal?.[k]);
       else $("#" + k).value = animal?.[k] ?? "";
     }
     if (tab === "sessao") {
@@ -273,7 +284,6 @@ function render() {
     }
   };
   $("#entry").onsubmit = submit;
-  $("#save-entry").onclick = e => { if ($("#entry").reportValidity()) submit(e); };
   sessionRows();
 }
 
@@ -282,7 +292,7 @@ function bindLotPicker(onSelect) {
     onSelect(null);
     const members = allLots().find(lot=>lot.id === $("#pick-lot").value)?.animals || [];
     $("#pick-animal").innerHTML = '<option value="">' + (members.length ? 'Selecione um animal' : 'Nenhum animal neste lote') + '</option>' +
-      members.map(animal=>`<option value="${esc(animal.id)}">${esc([animalLabel(animal), ...animalTraits(animal)].join(" · "))} · ${statusLabel(animalStatus(animal))}</option>`).join('');
+      members.map(animal=>`<option value="${esc(animal.id)}">${esc(animalDescription(animal))} · ${statusLabel(animalStatus(animal))}</option>`).join('');
     $("#pick-animal").disabled = !members.length;
   };
   $("#pick-animal").onchange = () => {

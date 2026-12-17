@@ -26,6 +26,10 @@ function validateAdditionalLots(animal) {
 function validateAnimal(animal) {
   if (!animal || typeof animal !== "object" || typeof animal.id !== "string" || !animal.id.trim()) throw Error("Brinco inválido.");
   if (animal.id !== animal.id.trim().toUpperCase()) throw Error("O brinco deve estar em maiúsculas e sem espaços nas extremidades.");
+  if (animal.tagNumber != null && typeof animal.tagNumber !== "string" && !Number.isFinite(animal.tagNumber))
+    throw Error("Número do brinco inválido.");
+  if (animal.tagColor != null && typeof animal.tagColor !== "string")
+    throw Error("Cor do brinco inválida.");
   validateAdditionalLots(animal);
   for (const key of PROFILE_FIELDS) {
     if (animal[key] != null && typeof animal[key] !== "string" && !(["age", "entryPriceKg", "lot"].includes(key) && typeof animal[key] === "number")) throw Error("Cadastro inválido.");
@@ -37,7 +41,7 @@ function validateAnimal(animal) {
   if (!Array.isArray(animal.vaccines) || animal.vaccines.some(v => !v || typeof v.name !== "string" || !v.name.trim() || !validDate(v.day) || (v.next && (!validDate(v.next) || v.next < v.day)))) throw Error("Vacinação inválida.");
   const checkExit = exit => validateExit({detail: "", recipient: "", amount: "", ...exit});
   if (animal.exit) checkExit(animal.exit);
-  if (hasInfo(animal.entryPriceKg) && (!Number.isFinite(Number(animal.entryPriceKg)) || Number(animal.entryPriceKg) < 0)) throw Error("Preço por quilo de entrada inválido.");
+  if (hasInfo(animal.entryPriceKg) && !validAmount(animal.entryPriceKg)) throw Error("Preço por quilo de entrada inválido.");
   if (animal.baths !== undefined && (!Array.isArray(animal.baths) || animal.baths.some(b => !b || !validDate(b.day)))) throw Error("Histórico de banhos inválido.");
   if (animal.movements !== undefined) {
     if (!Array.isArray(animal.movements)) throw Error("Histórico de retornos inválido.");
@@ -58,7 +62,7 @@ function validateBackup(data, {normalizeLots = false} = {}) {
     if (ids.has(animal.id)) throw Error("O backup contém fichas duplicadas.");
     ids.add(animal.id);
   }
-  if (data.lots !== undefined && (!Array.isArray(data.lots) || data.lots.some(lot => typeof lot?.id !== "string")))
+  if (data.lots !== undefined && (!Array.isArray(data.lots) || data.lots.some(lot => typeof lot?.id !== "string" || !lot.id.trim())))
     throw Error("Lista de lotes inválida.");
   if (normalizeLots) data = normalizeLotNumbers(data);
   if (data.lots !== undefined) {
@@ -71,6 +75,6 @@ function validateBackup(data, {normalizeLots = false} = {}) {
   }
   if (data.session.some(r => !r || !ids.has(r.id) || typeof r.kg !== "number" || !Number.isFinite(r.kg) || r.kg <= 0 || !validDate(r.day))) throw Error("Sessão inválida no backup.");
   if (data.lastWeighingDay && !validDate(data.lastWeighingDay)) throw Error("Data de pesagem inválida no backup.");
-  if (data.sessionVaccine && ["name", "next"].some(k => typeof data.sessionVaccine[k] !== "string")) throw Error("Preferência de vacinação inválida.");
+  if (data.sessionVaccine && (["name", "next"].some(k => typeof data.sessionVaccine[k] !== "string") || (data.sessionVaccine.next && !validDate(data.sessionVaccine.next)))) throw Error("Preferência de vacinação inválida.");
   return data;
 }

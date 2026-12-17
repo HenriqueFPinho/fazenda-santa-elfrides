@@ -28,10 +28,10 @@ function updateCampo() {
   $("#campo-count").textContent = `${animals.length} animal(is) encontrado(s)`;
   $("#campo-list").innerHTML = animals.length
     ? animals
-        .map(
-          (a, i) =>
-            `<button type="button" class="campo-animal" data-animal-index="${i}"><span><span class="campo-tag"><b>Brinco ${esc(animalTag(a))}</b> <small>${esc(a.tagColor || "Cor não informada")}</small></span>${a.demo?'<span class="muted">Animal fictício para teste</span>':''}<span class="muted">${esc(a.breed || "Raça não informada")} · ${a.weights.length} pesagem(ns)</span></span><span class="campo-right"><span class="pill status-${animalStatus(a)}">${statusLabel(animalStatus(a))}</span><span>${last(a) ? `${last(a).kg} kg` : "Sem pesagem"} <span aria-hidden="true"> →</span></span></span></button>`,
-        )
+        .map((a, i) => {
+          const weight = last(a);
+          return `<button type="button" class="campo-animal" data-animal-index="${i}"><span><span class="campo-tag"><b>Brinco ${esc(animalTag(a))}</b> <small>${esc(a.tagColor || "Cor não informada")}</small></span>${a.demo?'<span class="muted">Animal fictício para teste</span>':''}<span class="muted">${esc(a.breed || "Raça não informada")} · ${a.weights.length} pesagem(ns)</span></span><span class="campo-right"><span class="pill status-${animalStatus(a)}">${statusLabel(animalStatus(a))}</span><span>${weight ? `${weight.kg} kg` : "Sem pesagem"} <span aria-hidden="true"> →</span></span></span></button>`;
+        })
         .join("")
     : '<div class="empty">Nenhum animal encontrado para este filtro.</div>';
   $("#campo-list")
@@ -57,7 +57,6 @@ function viewCampoAnimal(a) {
     ? `<button type="button" id="campo-edit">${animalEditIcon()}Editar ficha</button>`
     : "";
   modal(readOnlyAnimal(a, editButton));
-  $("#modal").scrollTop = 0;
   $("#modal-close").textContent = "Voltar";
   if (editButton) {
     $("#campo-edit").onclick = () => editAnimal(a, updated => {

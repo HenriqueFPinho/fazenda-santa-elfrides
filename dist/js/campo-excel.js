@@ -8,6 +8,7 @@ function campoWorkbook(animals) {
     Banhos: [[...tag,'Data do banho']],
     Movimentações: [[...tag,'Evento','Data','Tipo','Motivo ou detalhe','Destinatário ou origem','Valor (R$)','Preço do kg (R$)']]
   };
+  // Um filtro não deve trocar a identificação de animais com a mesma cor.
   const details = excelTagNotes(animals), notes = {};
   function append(name, animal, values) {
     const row = sheets[name].push(values);
@@ -25,7 +26,7 @@ function campoWorkbook(animals) {
     const sex = a.sex === 'F' ? 'Fêmea' : a.sex === 'M' ? 'Macho' : a.sex;
     append("Animais", a, [...identity, a.age, sex, a.breed, day(a.arrival), a.origin, a.from,
       number(a.entryPriceKg), statusLabel(animalStatus(a))]);
-    const {Cadastro, ...history} = animalSheets(a, day);
+    const history = animalHistorySheets(a, day);
     for (const [name, [, ...records]] of Object.entries(history)) {
       for (const record of records) {
         let data = record;

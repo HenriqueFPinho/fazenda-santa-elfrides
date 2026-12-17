@@ -16,8 +16,8 @@ function allLots(data = db) {
   const lots = new Map((data.lots || []).map(lot => [lotKey(lot.id), {...lot, id:lotKey(lot.id), animals: []}]));
   for (const animal of data.animals) {
     for (const id of animalLots(animal)) {
-    if (!lots.has(id)) lots.set(id, {id, animals: []});
-    lots.get(id).animals.push(animal);
+      if (!lots.has(id)) lots.set(id, {id, animals: []});
+      lots.get(id).animals.push(animal);
     }
   }
   return [...lots.values()].sort((a,b)=>a.id.localeCompare(b.id,'pt-BR',{numeric:true}));
@@ -33,19 +33,31 @@ function nextLotNumber(data = db) {
 function normalizeLotNumbers(data) {
   const ids = allLots(data).map(lot=>lot.id);
   const mapping = new Map(), used = new Set();
-  for (const id of ids) {
-    if (/^\d{1,3}$/.test(id) && Number(id)>0) {
-      const normalized = String(Number(id)).padStart(3,'0');
-      if (!used.has(normalized)) { mapping.set(id,normalized); used.add(normalized); }
+  // Um vínculo "9" aponta ao lote cadastrado "009". Não una dois lotes cadastrados distintos.
+  const registered = new Set((data.lots || []).map(lot => lotKey(lot.id)));
+  const padded = id => id.padStart(3, '0');
+  const numeric = ids.filter(id => /^\d{1,3}$/.test(id) && Number(id) > 0);
+  // Dê prioridade aos lotes cadastrados e depois aos códigos já formatados.
+  const priority = id => (registered.has(id) ? 4 : 0) + id.length;
+  const owners = new Map();
+  for (const id of numeric.sort((a,b) => priority(b) - priority(a))) {
+    const key = padded(id);
+    if (used.has(key)) {
+      if (registered.has(id) || !registered.has(owners.get(key))) continue;
+    } else {
+      owners.set(key,id);
+      used.add(key);
     }
+    mapping.set(id, key);
   }
   let next = Math.max(0,...[...used].map(Number));
   for (const id of ids) {
     if (mapping.has(id)) continue;
-    do { next++; } while (used.has(String(next).padStart(3,'0')));
-    if (next > 999) throw Error('Não foi possível converter os lotes para três dígitos: limite 999.');
-    const value = String(next).padStart(3,'0');
-    mapping.set(id,value);used.add(value);
+    if (used.size >= 999) throw Error('Não foi possível converter os lotes para três dígitos: limite 999.');
+    do { next = next % 999 + 1; } while (used.has(padded(String(next))));
+    const value = padded(String(next));
+    mapping.set(id,value);
+    used.add(value);
   }
   return {...data,
     ...(data.lots ? {lots:data.lots.map(lot=>({...lot,id:mapping.get(lotKey(lot.id))}))} : {}),
@@ -83,12 +95,12 @@ function validateLot(values) {
   const originProperty = String(values.originProperty ?? '').trim();
   if (originProperty.length > 100) throw Error('A propriedade de origem deve ter até 100 caracteres.');
   const purchase = values.kind === 'Compra';
-  if (purchase && (!hasInfo(values.spent) || !Number.isFinite(Number(values.spent)) || Number(values.spent)<0)) throw Error('Informe o valor total gasto. Use zero quando não houver custo.');
+  if (purchase && !validAmount(values.spent)) throw Error('Informe o valor total gasto. Use zero quando não houver custo.');
   if (!validDate(values.plannedExitDate) || values.plannedExitDate < values.entryDate) throw Error('A previsão de saída deve ser igual ou posterior à entrada.');
   const lot = {id,originProperty,kind:values.kind,entryDate:values.entryDate,...(purchase ? {spent:Number(values.spent)} : {}),plannedExitDate:values.plannedExitDate};
   if (hasInfo(values.actualExitDate)) {
     if (!validDate(values.actualExitDate) || values.actualExitDate < values.entryDate || values.actualExitDate > today()) throw Error('Informe uma saída realizada entre a entrada e a data de hoje.');
-    if (purchase && (!hasInfo(values.received) || !Number.isFinite(Number(values.received)) || Number(values.received)<0)) throw Error('Informe o valor recebido. Use zero quando não houver recebimento.');
+    if (purchase && !validAmount(values.received)) throw Error('Informe o valor recebido. Use zero quando não houver recebimento.');
     lot.actualExitDate = values.actualExitDate;
     if (purchase) lot.received = Number(values.received);
   } else if (purchase && hasInfo(values.received)) throw Error('Informe a data da saída realizada para registrar o valor recebido.');
@@ -218,14 +230,15 @@ function lotAcceptsAnimals(lot) {
 function addAnimalsToLot(data, lotId, ids) {
   const lot = allLots(data).find(item => item.id === lotId);
   if (!lotAcceptsAnimals(lot)) throw Error('Este lote já recebeu uma saída ou não está disponível.');
+  const byId = new Map(data.animals.map(animal => [animal.id,animal]));
   const selected = new Set(ids);
   if (!selected.size) throw Error('Selecione pelo menos um animal.');
   for (const id of selected) {
-    const animal = data.animals.find(item => item.id === id);
+    const animal = byId.get(id);
     if (!animal) throw Error('Um dos animais selecionados não está mais cadastrado.');
     const [linkedLot] = animalLots(animal);
-    if (linkedLot) throw Error(`O animal ${id} já está vinculado ao Lote ${linkedLot}.`);
-    if (animal.exit) throw Error(`O animal ${id} não está na fazenda.`);
+    if (linkedLot) throw Error(`O animal ${animalLabel(animal)} já está vinculado ao Lote ${linkedLot}.`);
+    if (animal.exit) throw Error(`O animal ${animalLabel(animal)} não está na fazenda.`);
   }
   return {...data, animals: data.animals.map(animal => selected.has(animal.id) ? {...animal, lot: lotId} : animal)};
 }
@@ -239,7 +252,8 @@ function bindLotAnimalSelection(lotId) {
     $('#lot-candidates').innerHTML = animals.map((animal, index) => {
       const [linkedLot] = animalLots(animal);
       const blocked = Boolean(linkedLot || animal.exit);
-      return `<label class="lot-candidate"><input type="checkbox" data-candidate="${index}" ${blocked ? 'disabled' : ''} ${selected.has(animal.id) ? 'checked' : ''}><span><b>${esc(animalLabel(animal))}</b>${linkedLot ? `<small>Vinculado ao Lote ${esc(linkedLot)}</small>` : ''}${animal.exit ? `<small>${esc(statusLabel(animalStatus(animal)))} · Fora da fazenda</small>` : ''}</span></label>`;
+      const traits = blocked ? "" : animalTraits(animal).join(" · ");
+      return `<label class="lot-candidate"><input type="checkbox" data-candidate="${index}" ${blocked ? 'disabled' : ''} ${selected.has(animal.id) ? 'checked' : ''}><span><b>${esc(animalLabel(animal))}</b>${traits ? `<small>${esc(traits)}</small>` : ""}${linkedLot ? `<small>Vinculado ao Lote ${esc(linkedLot)}</small>` : ''}${animal.exit ? `<small>${esc(statusLabel(animalStatus(animal)))} · Fora da fazenda</small>` : ''}</span></label>`;
     }).join('') || '<p>Nenhum animal encontrado.</p>';
     $('#lot-candidates').querySelectorAll('[data-candidate]').forEach(input => {
       input.onchange = () => {

@@ -1,6 +1,6 @@
 // Arquivos essenciais da Fazenda Santa Elfrides para acesso sem internet.
 const CACHE_PREFIX = "fazenda-santa-elfrides-offline-";
-const CACHE_VERSION = "20";
+const CACHE_VERSION = "21";
 const CACHE_NAME = CACHE_PREFIX + "v" + CACHE_VERSION;
 const APP_SHELL = [
   "./",
@@ -63,8 +63,9 @@ self.addEventListener("fetch", (event) => {
 
   event.respondWith((async () => {
     // Enquanto houver conexão, busque a versão atual e mantenha o cache atualizado.
+    let response;
     try {
-      const response = await fetch(request, isNavigation ? {cache: "no-cache"} : undefined);
+      response = await fetch(request, isNavigation ? {cache: "no-cache"} : undefined);
       if (response.ok && response.type !== "opaque") {
         try {
           const cache = await caches.open(CACHE_NAME);
@@ -74,9 +75,11 @@ self.addEventListener("fetch", (event) => {
           console.warn("Não foi possível atualizar o cache offline.", error);
         }
       }
-      return response;
-    } catch (error) {
-      // Sem conexão: usa a última versão baixada; nunca altera os registros locais.
+      if (response.status !== 408 && !(response.status >= 500)) return response;
+    } catch {
+      // Falha de rede. Tente a versão instalada também em indisponibilidades temporárias.
+    }
+    try {
       const cache = await caches.open(CACHE_NAME);
       const cached = await cache.match(request) || await cache.match(request, { ignoreSearch: true });
       if (cached) return cached;
@@ -84,7 +87,9 @@ self.addEventListener("fetch", (event) => {
         const home = await cache.match(new URL("./index.html", scope).href);
         if (home) return home;
       }
-      return Response.error();
+    } catch (error) {
+      console.warn("Não foi possível consultar o cache offline.", error);
     }
+    return response || Response.error();
   })());
 });

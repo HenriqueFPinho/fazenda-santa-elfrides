@@ -35,6 +35,7 @@ test("precaching completo, abertura offline, atualização online e isolamento d
   ]);
   const installedFiles = [];
   let online = true;
+  let status = 200;
   let claimed = false;
   let skipped = false;
 
@@ -74,7 +75,7 @@ test("precaching completo, abertura offline, atualização online e isolamento d
     async fetch(request, options) {
       if (request.mode === "navigate") assert.equal(options?.cache, "no-cache");
       if (!online) throw new Error("sem internet");
-      return response("online:" + new URL(key(request)).pathname);
+      return {...response("online:" + new URL(key(request)).pathname),status,ok:status === 200};
     },
     self: {
       registration: {scope: origin},
@@ -130,6 +131,14 @@ test("precaching completo, abertura offline, atualização online e isolamento d
   const fallback = await request(origin + app);
   assert.equal(fallback.body, updated.body);
 
+  online = true;
+  status = 503;
+  assert.equal((await request(origin, "navigate")).body, updatedHomepage.body);
+  assert.equal((await request(origin + app)).body, updated.body);
+  status = 408;
+  assert.equal((await request(origin + app)).body, updated.body);
+  status = 404;
+  assert.equal((await request(origin + app)).status, 404);
   assert.equal(await request("https://outro-site.test/arquivo.js"), null);
   assert.equal(await request(origin + "envio", "same-origin", "POST"), null);
   assert.equal(await request(origin + "backup.json"), null);

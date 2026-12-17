@@ -257,3 +257,44 @@ for (const tab of ['individual', 'sessao']) {
     assert.equal(color.disabled, true);
   });
 }
+
+test('trocar de ficha com o mesmo número e cor descarta peso, banho e vacina anteriores', () => {
+  const {node, context, search, color, type, choices} = consultation('sessao');
+  const [first, second] = context.db.animals.slice(3,5);
+  second.weights.push({day:'2026-11-18',kg:374});
+  type('B01');
+  color.value = 'Verde';
+  node('#verify').onclick();
+  choices().select(first);
+  node('#weight').value = '375';
+  node('#bathed').checked = true;
+  node('#vaccinated').checked = true;
+  node('#vname').value = 'Teste';
+  node('#next').value = '2026-12-31';
+  node('#verify').onclick();
+  choices().select(second);
+  assert.equal(search.dataset.recordId,second.id);
+  assert.match(node('#tag-hint').textContent,/B01 · Verde · Lote 001 · 374 kg em 18\/11\/2026/);
+  assert.equal(node('#weight').value,'');
+  assert.equal(node('#bathed').checked,false);
+  assert.equal(node('#vaccinated').checked,false);
+  assert.equal(node('#vname').value,'');
+  assert.equal(node('#next').value,'');
+  assert.equal(node('#vfields').hidden,true);
+  assert.equal(first.weights.length,0);
+});
+
+test('uma troca manual de cor invalida a escolha anterior por lote', () => {
+  const {node, search, color} = consultation('individual');
+  node('#pick-lot').value='001';
+  node('#pick-lot').onchange();
+  node('#pick-animal').value='B01 [3]';
+  node('#pick-animal').onchange();
+  color.value='Azul';
+  color.onchange();
+  assert.equal(node('#pick-lot').value,'');
+  assert.equal(node('#pick-animal').disabled,true);
+  assert.equal(search.dataset.verified,undefined);
+  node('#verify').onclick();
+  assert.equal(search.dataset.recordId,'B01');
+});

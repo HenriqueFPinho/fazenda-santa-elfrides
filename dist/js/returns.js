@@ -13,8 +13,8 @@ function validateReturn(animal, values) {
   if (!canReturnAnimal(animal)) throw Error('Este animal não pode ter um retorno registrado.');
   if (!['Compra','Transferência'].includes(values.type)) throw Error('Selecione como o animal retornou.');
   if (!validDate(values.day) || values.day < animal.exit.day) throw Error('Informe uma data válida, igual ou posterior à saída.');
-  if (values.type==='Compra' && (!values.from.trim() || values.amount==='' || !Number.isFinite(Number(values.amount)) || Number(values.amount)<0)) throw Error('Informe de quem foi comprado e um valor válido.');
-  if (values.type==='Transferência' && !values.transferReason.trim()) throw Error('Informe o motivo da transferência.');
+  if (values.type==='Compra' && (typeof values.from !== 'string' || !values.from.trim() || !validAmount(values.amount))) throw Error('Informe de quem foi comprado e um valor válido.');
+  if (values.type==='Transferência' && (typeof values.transferReason !== 'string' || !values.transferReason.trim())) throw Error('Informe o motivo da transferência.');
   return {type:values.type,day:values.day,...(values.type==='Compra'?{from:values.from.trim(),amount:Number(values.amount)}:{transferReason:values.transferReason.trim()})};
 }
 function applyAnimalReturn(animal, record) {

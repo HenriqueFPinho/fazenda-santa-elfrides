@@ -13,7 +13,7 @@ function browser(initial = null) {
   const context = vm.createContext({
     Blob,
     URL: {createObjectURL(blob){exportedBlob=blob;return 'blob:test';},revokeObjectURL(){}},
-    document:{querySelector:node,querySelectorAll:()=>[]},
+    document:{querySelector:node,querySelectorAll:()=>[],body:{classList:{remove(){}}}},
     localStorage:{getItem:()=>stored,setItem(key,value){stored=value;}},
     confirm:()=>true
   });
@@ -68,4 +68,19 @@ test('carrega um lote antigo no início e preserva todos os seus vínculos', () 
   assert.equal(opened.run('db.lots[0].id'), '009');
   assert.equal(opened.run('animalLots(db.animals[0]).join(",")'), '009,010');
   assert.equal(opened.stored(), original);
+});
+
+test('leitura lenta de um arquivo não substitui os dados depois de sair', async () => {
+  const device = browser();
+  device.node('#login-form').reset = ()=>{};
+  device.node('#settings').onclick();
+  let finish;
+  const file = {text:()=>new Promise(resolve=>{finish=resolve;})};
+  const pending = device.node('#restore').onchange({target:{files:[file]}});
+  device.node('#logout').onclick();
+  device.run("signedIn=true;currentRole='tecnico';editUnlocked=true");
+  finish(JSON.stringify({animals:[{id:'TESTE',weights:[],vaccines:[]}],session:[]}));
+  await pending;
+  assert.equal(device.stored(),null);
+  assert.equal(device.run('db.animals.length'),0);
 });

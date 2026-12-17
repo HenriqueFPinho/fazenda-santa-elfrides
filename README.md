@@ -13,13 +13,17 @@ Sistema de cadastro e manejo do rebanho em HTML, CSS e JavaScript, sem dependên
 - `dist/js/config.js`: estado e configuração local.
 - `utils.js`, `rules.js`: utilitários e regras de negócio.
 - `ui.js`, `records.js`: interface, cadastro e pesagem em sequência.
-- `consult.js`, `campo.js`: consulta, administração e histórico somente leitura.
+- `consult.js`, `campo.js` e `campo-excel.js` cuidam da consulta, da edição autorizada e dos relatórios em Excel.
+- `merge.js` vincula cadastros com revisão dos conflitos pelo técnico.
+- `test-data.js` fornece os exemplos após autorização e confirmação.
+- `offline.js` e `sw.js` mantêm o aplicativo disponível sem conexão.
 - `lots.js`: cadastro, seleção, vínculos e exclusão de lotes.
 - `exits.js`, `returns.js`: saídas e retornos.
 - `auth.js`, `files.js`, `app.js`: autorização, backup e inicialização.
 - `tests/`: testes automatizados e dados fictícios isolados em `fixtures/`.
 
-Os scripts compartilham o escopo da página; mantenha a ordem presente no HTML.
+Os scripts compartilham o escopo da página. Mantenha a ordem presente no HTML.
+O brinco visível pode se repetir. Use a chave interna da ficha para editar, vincular ou excluir um animal. Preserve o horário das pesagens para manter o resumo da sessão consistente.
 Nenhum animal de exemplo é criado ou excluído automaticamente em produção.
 
 ## Instalar e usar sem internet

@@ -132,7 +132,7 @@ async function submit(e) {
         next: $("#next").value,
       }
     : null;
-  if (hasInfo(updates.entryPriceKg) && (!Number.isFinite(Number(updates.entryPriceKg)) || Number(updates.entryPriceKg) < 0)) return toast("Informe um preço por quilo de entrada válido.");
+  if (hasInfo(updates.entryPriceKg) && !validAmount(updates.entryPriceKg)) return toast("Informe um preço por quilo de entrada válido.");
   if (v && (!v.name || !validDate(v.day) || (v.next && !validDate(v.next))))
     return toast("Informe a vacina e a data de aplicação.");
   if (v && v.next && v.next < v.day)
@@ -140,36 +140,30 @@ async function submit(e) {
   if (kg === null && !v && !Object.keys(updates).length && existing)
     return toast("Preencha pelo menos uma informação nova ou alterada.");
   const originalTab = tab;
-  if (!(await confirmRecord(id, kg, day, check.identical))) return;
+  const label = existing ? [animalLabel(existing), ...animalTraits(existing)].join(" · ") : id + " · " + color;
+  if (!(await confirmRecord(label, kg, day, check.identical))) return;
   if (tab !== originalTab || (!creating && find(selectedId) !== existing) || creating !== $("#new-animal").checked || $("#brinco").dataset.verified !== id || $("#brinco").dataset.recordId !== recordId || $("#tag-color").value !== color) return;
   if (registrationBlocked(existing, editUnlocked)) return showDepartedMessage();
-  const before = JSON.stringify(db);
-  let a = existing;
-  if (!a) {
-    a = {
-      id: newAnimalId(id),
-      tagNumber: id,
-      tagColor: color,
-      age: "",
-      sex: "",
-      breed: "",
-      arrival: "",
-      origin: "",
-      from: "",
-      weights: [],
-      vaccines: [],
-    };
-    db.animals.push(a);
-  }
-  Object.assign(a, updates);
-  if (kg !== null) a.weights.push({ kg, day, time: new Date().toISOString() });
-  if (v) a.vaccines.push(v);
-  if (bathed) (a.baths ||= []).push({day});
-  if (tab === "sessao") db.session.push({ id: a.id, kg, day });
+  // Prepara a gravação sem alterar a ficha original em caso de falha.
+  const before = db;
+  const a = existing ? {...existing, ...updates} : {
+    id: newAnimalId(id), tagNumber: id, tagColor: color,
+    age: "", sex: "", breed: "", arrival: "", origin: "", from: "",
+    weights: [], vaccines: [], ...updates,
+  };
+  const weighing = kg === null ? null : {kg, day, time: new Date().toISOString()};
+  if (weighing) a.weights = [...a.weights, weighing];
+  if (v) a.vaccines = [...a.vaccines, v];
+  if (bathed) a.baths = [...(a.baths || []), {day}];
+  db = {
+    ...before,
+    animals: existing ? before.animals.map(row => row === existing ? a : row) : [...before.animals, a],
+    ...(weighing ? {lastWeighingDay: day, session: [...before.session, {id: a.id, ...weighing}]} : {}),
+  };
   try {
     save();
   } catch (error) {
-    db = JSON.parse(before);
+    db = before;
     toast(storageWriteMessage(error, "Não foi possível salvar. Tente novamente."));
     return;
   }
@@ -178,10 +172,10 @@ async function submit(e) {
   $("#brinco").focus();
 }
 
-function confirmRecord(id, kg, day, identical = false) {
+function confirmRecord(label, kg, day, identical = false) {
   return new Promise((resolve) => {
     modal(
-      `${identical ? "<h2>Possível cadastro duplicado</h2><p>Todos os registros postos coincidem com o de outro animal ja cadastrado, deseja mesmo assim realizar o novo cadastro de animal?</p>" : "<h2>Confirmar registro</h2>"}<p>Brinco <b>${esc(id)}</b>${kg === null ? " · Atualização cadastral" : ` · ${kg} kg<br>Data: ${date(day)}`}</p><div class="actions"><button id="confirm-save" class="primary">${identical ? "Realizar mesmo assim" : "Confirmar registro"}</button><button id="cancel-save">Voltar</button></div>`,
+      `${identical ? "<h2>Possível cadastro duplicado</h2><p>Já existe um animal com este brinco, cor, raça, sexo e origem. Deseja criar outra ficha?</p>" : "<h2>Confirmar registro</h2>"}<p>Brinco <b>${esc(label)}</b>${kg === null ? " · Atualização cadastral" : ` · ${kg} kg<br>Data: ${date(day)}`}</p><div class="actions"><button id="confirm-save" class="primary">${identical ? "Realizar mesmo assim" : "Confirmar registro"}</button><button id="cancel-save">Voltar</button></div>`,
     );
     $("#modal-close").hidden = true;
     const d = $("#modal");
@@ -217,7 +211,7 @@ function showProfileLegend() {
 }
 
 function profileFields() {
-  return `<button type="button" id="profile-legend" aria-haspopup="dialog">Legenda</button><div class="fields">${profileSelect("age", "Idade (Em meses)", AGE_RANGES)}<div><label>Sexo</label><select id="sex"><option value="">Não informado</option><option value="F">Fêmea</option><option value="M">Macho</option></select></div>${profileSelect("breed", "Raça", BREEDS)}${tab === "individual" ? field("arrival", "Data de entrada", "date") : ""}<div id="origin-field" ${tab === "sessao" ? "hidden" : ""}><label>Origem</label><select id="origin"><option value="">Não informada</option><option>Criação própria</option><option>Compra</option><option>Transferência</option></select></div>${tab === "individual" ? field("from", "Propriedade de Origem") : ""}${field("entryPriceKg", "Preço do kg de entrada (R$)", "number")}${lotSelect()}</div>`;
+  return `<button type="button" id="profile-legend" aria-haspopup="dialog">Legenda</button><div class="fields">${profileSelect("age", "Idade (Em meses)", AGE_RANGES)}<div><label for="sex">Sexo</label><select id="sex"><option value="">Não informado</option><option value="F">Fêmea</option><option value="M">Macho</option></select></div>${profileSelect("breed", "Raça", BREEDS)}${tab === "individual" ? field("arrival", "Data de entrada", "date") : ""}<div id="origin-field" ${tab === "sessao" ? "hidden" : ""}><label for="origin">Origem</label><select id="origin"><option value="">Não informada</option><option>Criação própria</option><option>Compra</option><option>Transferência</option></select></div>${tab === "individual" ? field("from", "Propriedade de Origem") : ""}${field("entryPriceKg", "Preço do kg de entrada (R$)", "number")}${lotSelect()}</div>`;
 }
 
 function profileEditingActive() {
