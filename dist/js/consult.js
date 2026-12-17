@@ -105,14 +105,14 @@ function lookup(selected) {
       : "");
   $("#c1").onchange = $("#c2").onchange = compare;
   compare();
-  $("#export-excel").onclick = () => download("Animal-"+a.id+".xlsx",animalWorkbook(a),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  $("#export-excel").onclick = () => download("Animal-"+animalTag(a)+".xlsx",animalWorkbook(a),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   if ($("#delete")) $("#delete").onclick = () => confirmDeleteAnimal(a);
   if ($("#exit")) $("#exit").onclick = () => openExit(a);
   if ($("#edit-exit")) $("#edit-exit").onclick = () => openExit(a);
   if ($("#remove-exit")) $("#remove-exit").onclick = () => removeExit(a);
   if ($("#edit")) {
     $("#edit").onclick = () => editAnimal(a, updated => {
-      $("#search").value = updated.tagNumber || updated.id;
+      $("#search").value = animalTag(updated);
       lookup(updated);
     });
   }
@@ -126,7 +126,7 @@ async function editAnimal(animal, onSaved, onBack) {
   }
   modal(`<h2>Editar ficha e registros</h2>
     <p>Corrija pesos, datas ou vacinas. O brinco é preservado.</p>
-    <textarea id="raw" aria-label="Dados da ficha" style="width:100%;height:300px">${esc(JSON.stringify(animal, null, 2))}</textarea>
+    <textarea id="raw" aria-label="Dados da ficha" style="width:100%;height:300px">${esc(JSON.stringify({...animal, id: undefined}, null, 2))}</textarea>
     <p id="edit-error" role="alert"></p>
     <div class="actions">
       <button type="button" id="apply">Salvar alterações</button>
@@ -142,7 +142,7 @@ async function editAnimal(animal, onSaved, onBack) {
     let updated;
     const previous = db;
     try {
-      updated = validateAnimal(JSON.parse($("#raw").value));
+      updated = validateAnimal({id: animal.id, ...JSON.parse($("#raw").value)});
       if (updated.id !== animal.id || updated.tagNumber !== animal.tagNumber)
         throw Error("O brinco não pode ser alterado.");
       db = {...db, animals: db.animals.map(item => item.id === animal.id ? updated : item)};
@@ -162,7 +162,7 @@ async function editAnimal(animal, onSaved, onBack) {
 function confirmDeleteAnimal(a) {
   if (!canManageAnimal()) return;
   modal(
-    `<h2>Excluir todas as informações?</h2><p>Deseja excluir todas as informações do animal <b>${esc(a.id)}</b>?</p><p>Serão apagados o cadastro, as pesagens, as vacinas e o registro de saída. Esta ação não pode ser desfeita pelo site.</p><div class="actions"><button id="confirm-delete-animal" class="danger-button">Excluir animal</button><button id="cancel-delete-animal">Voltar</button></div>`,
+    `<h2>Excluir todas as informações?</h2><p>Deseja excluir todas as informações do animal <b>${esc(animalLabel(a))}</b>?</p><p>Serão apagados o cadastro, as pesagens, as vacinas e o registro de saída. Esta ação não pode ser desfeita pelo site.</p><div class="actions"><button id="confirm-delete-animal" class="danger-button">Excluir animal</button><button id="cancel-delete-animal">Voltar</button></div>`,
   );
   $("#modal-close").hidden = true;
   $("#cancel-delete-animal").onclick = () => $("#modal").close();
@@ -227,7 +227,7 @@ function excelZip(files) {
 
 function animalSheets(a, day = v => v ? date(v) : '') {
   const sheets = {
-    Cadastro:[['Campo','Informação'],['Brinco',a.tagNumber||a.id],['Identificador da ficha',a.id],['Cor do brinco',a.tagColor],['Idade (em meses)',a.age],['Sexo',a.sex],['Raça',a.breed],['Data de entrada',day(a.arrival)],['Origem',a.origin],['Propriedade de origem',a.from],['Preço do kg de entrada (R$)',hasInfo(a.entryPriceKg)?Number(a.entryPriceKg):''],['Lotes',animalLots(a).join(', ')],['Situação',statusLabel(animalStatus(a))]],
+    Cadastro:[['Campo','Informação'],['Brinco',animalTag(a)],['Categoria',cat(a)],['Cor do brinco',a.tagColor],['Idade (em meses)',a.age],['Sexo',a.sex],['Raça',a.breed],['Data de entrada',day(a.arrival)],['Origem',a.origin],['Propriedade de origem',a.from],['Preço do kg de entrada (R$)',hasInfo(a.entryPriceKg)?Number(a.entryPriceKg):''],['Lotes',animalLots(a).join(', ')],['Situação',statusLabel(animalStatus(a))]],
     Pesagens:[['Data','Peso (kg)','Momento do registro'],...a.weights.map(r=>[day(r.day),r.kg,r.time])],
     Vacinas:[['Data de aplicação','Vacina','Próxima dose'],...a.vaccines.map(v=>[day(v.day),v.name,day(v.next)])],
     Banhos:[['Data do banho'],...(a.baths||[]).map(r=>[day(r.day)])],
@@ -252,7 +252,8 @@ function animalWorkbook(a) {
   sheets.Cadastro.push([], ['Histórico de manejo'], ['Data', 'Registro', 'Peso (kg)', 'Vacina', 'Próxima dose', 'Momento do registro']);
   for (const [when, ...details] of history) sheets.Cadastro.push([day(when), ...details]);
   if (!history.length) sheets.Cadastro.push(['Nenhuma pesagem, banho ou vacinação registrada.']);
-  return workbook(sheets);
+  const text = excelTagNotes(db.animals).get(a.id);
+  return workbook(sheets, text ? {Cadastro:[{column:1, row:2, text}]} : {});
 }
 
 // Modelos individuais de cadastro e de lotes.
@@ -277,10 +278,62 @@ function excelPackage(names, format, tables = false) {
   return {files, main, rel, relationships};
 }
 
-function workbook(sheets) {
+// As notas pertencem à exportação. A coluna do brinco continua sendo texto simples.
+function excelTagNotes(animals) {
+  const groups = new Map(), notes = new Map();
+  for (const a of animals) {
+    const key = JSON.stringify([animalTag(a), a.tagColor || ""]);
+    if (!groups.has(key)) groups.set(key, new Map());
+    groups.get(key).set(a.id, a);
+  }
+  for (const group of groups.values()) {
+    if (group.size < 2) continue;
+    const profiles = new Map();
+    for (const a of group.values()) {
+      const traits = animalTraits(a);
+      if (a.lotColor) traits.push("Cor do lote " + a.lotColor);
+      const details = [animalLabel(a), traits.join(" · ") || "Sem outros dados cadastrais"].join("\n");
+      if (!profiles.has(details)) profiles.set(details, []);
+      profiles.get(details).push(a);
+    }
+    for (const [details, matches] of profiles) {
+      matches.forEach((a, i) => {
+        const tie = matches.length > 1 ? "\nRegistro " + (i+1) + " de " + matches.length + " com os mesmos dados" : "";
+        notes.set(a.id, details + tie);
+      });
+    }
+  }
+  return notes;
+}
+
+// O Excel armazena o texto da nota e sua posição em partes separadas do XLSX.
+function excelNotes(files, main, sheetId, entries, relations) {
+  if (!entries?.length) return "";
+  const types = '[Content_Types].xml';
+  if (!files[types].includes('Extension="vml"')) {
+    files[types] = files[types].replace('<Override ', '<Default Extension="vml" ContentType="application/vnd.openxmlformats-officedocument.vmlDrawing+xml"/><Override ');
+  }
+  files[types] = files[types].replace('</Types>', `<Override PartName="/xl/comments${sheetId}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml"/></Types>`);
+  relations.push(['notes','comments',`../comments${sheetId}.xml`], ['drawing','vmlDrawing',`../drawings/notes${sheetId}.vml`]);
+  const comments = [], shapes = [];
+  entries.forEach(({column,row,text}, i) => {
+    const ref = String.fromCharCode(65+column) + row;
+    comments.push(`<comment ref="${ref}" authorId="0"><text><t>${excelText(text)}</t></text></comment>`);
+    const top = Math.max(0,row-2), left = column+1;
+    shapes.push(`<v:shape id="_x0000_s${1025+i}" type="#_x0000_t202" style="position:absolute;width:210pt;height:87pt;visibility:hidden" fillcolor="#ffffe1" o:insetmode="auto">
+      <v:textbox><div style="text-align:left"/></v:textbox>
+      <x:ClientData ObjectType="Note"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>${left}, 10, ${top}, 5, ${left+2}, 200, ${top+4}, 5</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>${row-1}</x:Row><x:Column>${column}</x:Column></x:ClientData></v:shape>`);
+  });
+  files[`xl/comments${sheetId}.xml`] = `<comments xmlns="${main}"><authors><author>Fazenda Santa Elfrides</author></authors><commentList>${comments.join('')}</commentList></comments>`;
+  files[`xl/drawings/notes${sheetId}.vml`] = `<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
+    <v:shapetype id="_x0000_t202" coordsize="21600,21600" o:spt="202" path="m,l,21600r21600,l21600,xe"><v:stroke joinstyle="miter"/><v:path gradientshapeok="t" o:connecttype="rect"/></v:shapetype>${shapes.join('')}</xml>`;
+  return '<legacyDrawing r:id="drawing"/>';
+}
+
+function workbook(sheets, notes = {}) {
   const names = Object.keys(sheets);
   const format = excelLayouts[names[0]];
-  const {files, main} = excelPackage(names, format);
+  const {files, main, rel, relationships} = excelPackage(names, format);
   names.forEach((name,i)=>{
     const rows=sheets[name];
     const layout = format.sheets[name];
@@ -298,7 +351,10 @@ function workbook(sheets) {
       });
       return '<row r="'+(index+1)+'"'+(index>=20?' ht="15.75" customHeight="1"':'')+'>'+cells.join('')+'</row>';
     });
-    files['xl/worksheets/sheet'+(i+1)+'.xml']='<worksheet xmlns="'+main+'">'+layout.layout+'<sheetData>'+sheetData.join('')+'</sheetData></worksheet>';
+    const relations = [];
+    const drawing = excelNotes(files, main, i+1, notes[name], relations);
+    if (relations.length) files[`xl/worksheets/_rels/sheet${i+1}.xml.rels`] = relationships(relations);
+    files['xl/worksheets/sheet'+(i+1)+'.xml']='<worksheet xmlns="'+main+'" xmlns:r="'+rel+'">'+layout.layout+'<sheetData>'+sheetData.join('')+'</sheetData>'+drawing+'</worksheet>';
   });
   return excelZip(files);
 }

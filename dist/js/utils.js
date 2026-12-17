@@ -40,8 +40,26 @@ const due = () =>
     0,
   );
 
+// O sufixo numérico pertence à chave interna, inclusive em backups sem tagNumber.
+function animalTag(animal) {
+  return String(animal.tagNumber || animal.id).replace(/\s*\[\d+\]$/, "");
+}
+
+function animalLabel(animal) {
+  return [animalTag(animal), animal.tagColor].filter(Boolean).join(" · ");
+}
+
+function animalTraits(a) {
+  return [
+    ...animalLots(a).map(id => "Lote " + id), a.breed,
+    a.sex === "F" ? "Fêmea" : a.sex === "M" ? "Macho" : a.sex,
+    hasInfo(a.age) && a.age + " meses", a.origin, a.from,
+    a.arrival && "Entrada " + date(a.arrival)
+  ].filter(Boolean);
+}
+
 function animalsWithTag(tag) {
-  return db.animals.filter(a => (a.tagNumber || a.id) === tag);
+  return db.animals.filter(a => animalTag(a) === tag);
 }
 
 function newAnimalId(tag) {
@@ -53,7 +71,7 @@ function newAnimalId(tag) {
 
 function chooseAnimal(matches, select) {
   modal('<h2>Selecione a ficha do animal</h2>' + matches.map((a,i) =>
-    `<p><button type="button" data-choice="${i}">${["Ficha "+a.id,a.tagColor,a.breed,a.sex==="F"?"Fêmea":a.sex==="M"?"Macho":a.sex,a.age && a.age+" meses",a.origin,a.from,a.arrival && "Entrada "+date(a.arrival),animalLots(a).map(id=>"Lote "+id).join(", ")].filter(Boolean).map(esc).join(" · ")}</button></p>`
+    `<p><button type="button" data-choice="${i}">${[animalLabel(a), ...animalTraits(a)].map(esc).join(" · ")}</button></p>`
   ).join(""));
   $("#modalbody").querySelectorAll("[data-choice]").forEach(b => b.onclick = () => {
     $("#modal").close();
@@ -90,7 +108,7 @@ function animalDetail(label, value) {
 
 function animalSheetHeader(animal) {
   return `<div class="animal-sheet-header">
-    <h2>Brinco ${esc(animal.id)}</h2>
+    <h2>Brinco ${esc(animalTag(animal))}</h2>
     <dl class="animal-details animal-sheet-identifiers">
       ${animalDetail("Cor do Brinco", animal.tagColor || "Não informada")}
       ${animalDetail("Nº do Lote", animalLots(animal).join(", "))}

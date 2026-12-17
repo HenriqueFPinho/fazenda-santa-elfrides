@@ -572,9 +572,34 @@ body.signed-in #login-screen {
   padding: 18px;
   background: #252525;
 }
+.campo-animal > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.campo-tag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.5em;
+}
+.campo-tag small {
+  font-size: 0.88em;
+  color: #c4cbbb;
+}
 .campo-animal .muted {
   display: block;
   margin-top: 8px;
+}
+@media (max-width: 380px) {
+  .campo-animal {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .campo-animal .campo-right {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
 }
 .campo-sheet-actions {
   display: flex;

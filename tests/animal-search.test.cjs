@@ -96,10 +96,10 @@ test('consulta números repetidos por cor e permite escolher entre fichas com a 
   node('#searchbtn').onclick();
   assert.equal(choices().matches.length, 2);
   choices().select(choices().matches[1]);
-  assert.match(result.innerHTML, /Brinco B01 \[3\]/);
+  assert.match(result.innerHTML, /Brinco B01<\/h2>[\s\S]*<dd>001<\/dd>/);
   color.value = 'sem-cor';
   node('#searchbtn').onclick();
-  assert.match(result.innerHTML, /Brinco B01 \[4\]/);
+  assert.match(result.innerHTML, /Brinco B01<\/h2>[\s\S]*<dd>Não informada<\/dd>/);
   type('A01');
   assert.equal(color.disabled, true);
   assert.equal(color.value, '');
@@ -111,7 +111,7 @@ test('abre a ficha escolhida pelo lote mesmo com número e cor repetidos', () =>
   node('#pick-lot').onchange();
   node('#pick-animal').value = 'B01 [3]';
   node('#pick-animal').onchange();
-  assert.match(result.innerHTML, /Brinco B01 \[3\]/);
+  assert.match(result.innerHTML, /Brinco B01<\/h2>[\s\S]*<dd>001<\/dd>/);
   assert.equal(color.value, 'Verde');
   assert.equal(choices(), undefined);
 });
@@ -126,7 +126,7 @@ test('exibe cor e lote no cabeçalho e mantém a sequência dos campos nas duas 
   for (const markup of [result.innerHTML, readOnly()]) {
     const header = markup.match(/<div class="animal-sheet-header">([\s\S]+?)<\/dl>/)[1];
     const details = markup.match(/<dl class="animal-details">([\s\S]+?)<\/dl>/)[1];
-    assert.match(header, /<h2>Brinco B01 \[3\]<\/h2>/);
+    assert.match(header, /<h2>Brinco B01<\/h2>/);
     assert.match(header, /<dt>Cor do Brinco<\/dt><dd>Verde<\/dd>/);
     assert.match(header, /<dt>Nº do Lote<\/dt><dd>001<\/dd>/);
     assert.deepEqual(labels(header), ['Cor do Brinco', 'Nº do Lote']);
@@ -156,10 +156,11 @@ test('Campo edita só a ficha escolhida e mantém a busca e a situação após s
   assert.doesNotMatch(node('#modalbody').innerHTML, /id="raw"/);
   context.editUnlocked = true;
   await node('#campo-edit').onclick();
+  assert.doesNotMatch(node('#modalbody').innerHTML, /B01 \[3\]/);
   node('#raw').value = JSON.stringify({...selected, tagNumber: 'OUTRO'});
   node('#apply').onclick();
   assert.match(node('#edit-error').textContent, /brinco/);
-  node('#raw').value = JSON.stringify({...selected, breed: 'Braford'});
+  node('#raw').value = JSON.stringify({...selected, id: undefined, breed: 'Braford'});
   context.save = () => { throw Error('Falha de gravação'); };
   node('#apply').onclick();
   assert.equal(JSON.stringify(context.db), original);
@@ -168,7 +169,7 @@ test('Campo edita só a ficha escolhida e mantém a busca e a situação após s
   node('#apply').onclick();
   assert.equal(context.db.animals[3].breed, undefined);
   assert.equal(context.db.animals[4].breed, 'Braford');
-  assert.match(node('#modalbody').innerHTML, /Brinco B01 \[3\][\s\S]*Braford/);
+  assert.match(node('#modalbody').innerHTML, /Brinco B01<\/h2>[\s\S]*Braford/);
   assert.match(node('#campo-list').innerHTML, /Braford/);
   assert.equal(node('#campo-filter').value, 'presente');
   assert.equal(node('#campo-search').value, 'B01');

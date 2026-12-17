@@ -9,7 +9,7 @@ async function openExit(a, draft = a.exit || {}) {
   if (!canManageAnimal()) return;
   if (a.exit && !editUnlocked && !(await authorize())) return;
   modal(
-    `<form id="exit-form"><h2>Registrar saída</h2><p>Brinco ${esc(a.id)}</p><label for="exit-reason">Tipo de saída</label><select id="exit-reason" required><option value="">Selecione</option>${["Morte", "Venda", "Transferência"].map((r) => `<option ${draft.reason === r ? "selected" : ""}>${r}</option>`).join("")}</select><div id="exit-fields"></div><p id="exit-error" role="alert"></p><div class="actions"><button class="primary" type="submit">Salvar saída</button><button id="exit-back" type="button">Voltar</button></div></form>`,
+    `<form id="exit-form"><h2>Registrar saída</h2><p>Brinco ${esc(animalLabel(a))}</p><label for="exit-reason">Tipo de saída</label><select id="exit-reason" required><option value="">Selecione</option>${["Morte", "Venda", "Transferência"].map((r) => `<option ${draft.reason === r ? "selected" : ""}>${r}</option>`).join("")}</select><div id="exit-fields"></div><p id="exit-error" role="alert"></p><div class="actions"><button class="primary" type="submit">Salvar saída</button><button id="exit-back" type="button">Voltar</button></div></form>`,
   );
   $("#modal-close").hidden = true;
   const update = () => {
@@ -77,7 +77,7 @@ async function openExit(a, draft = a.exit || {}) {
 async function removeExit(a) {
   if (!(await authorize())) return;
   modal(
-    `<h2>Excluir registro de saída?</h2><p>O animal ${esc(a.id)} voltará a permitir novos registros. O histórico de pesagens e vacinas será mantido.</p><div class="actions"><button id="confirm-remove-exit" class="primary">Excluir saída</button><button id="cancel-remove-exit">Voltar</button></div>`,
+    `<h2>Excluir registro de saída?</h2><p>O animal ${esc(animalLabel(a))} voltará a permitir novos registros. O histórico de pesagens e vacinas será mantido.</p><div class="actions"><button id="confirm-remove-exit" class="primary">Excluir saída</button><button id="cancel-remove-exit">Voltar</button></div>`,
   );
   $("#modal-close").hidden = true;
   $("#cancel-remove-exit").onclick = () => $("#modal").close();

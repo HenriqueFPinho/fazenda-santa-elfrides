@@ -5,9 +5,9 @@ function campoAnimals(filter, query) {
     .filter(
       (a) =>
         (filter === "todos" || animalStatus(a) === filter) &&
-        a.id.toLowerCase().includes(query.trim().toLowerCase()),
+        animalTag(a).toLowerCase().includes(query.trim().toLowerCase()),
     )
-    .sort((a, b) => a.id.localeCompare(b.id, "pt-BR", { numeric: true }));
+    .sort((a, b) => animalTag(a).localeCompare(animalTag(b), "pt-BR", { numeric: true }));
 }
 
 function renderCampo() {
@@ -30,7 +30,7 @@ function updateCampo() {
     ? animals
         .map(
           (a, i) =>
-            `<button type="button" class="campo-animal" data-animal-index="${i}"><span><b>Brinco ${esc(a.id)}</b>${a.demo?'<span class="muted">Animal fictício para teste</span>':''}<span class="muted">${esc(a.breed || "Raça não informada")} · ${a.weights.length} pesagem(ns)</span></span><span class="campo-right"><span class="pill status-${animalStatus(a)}">${statusLabel(animalStatus(a))}</span><span>${last(a) ? `${last(a).kg} kg` : "Sem pesagem"} <span aria-hidden="true"> →</span></span></span></button>`,
+            `<button type="button" class="campo-animal" data-animal-index="${i}"><span><span class="campo-tag"><b>Brinco ${esc(animalTag(a))}</b> <small>${esc(a.tagColor || "Cor não informada")}</small></span>${a.demo?'<span class="muted">Animal fictício para teste</span>':''}<span class="muted">${esc(a.breed || "Raça não informada")} · ${a.weights.length} pesagem(ns)</span></span><span class="campo-right"><span class="pill status-${animalStatus(a)}">${statusLabel(animalStatus(a))}</span><span>${last(a) ? `${last(a).kg} kg` : "Sem pesagem"} <span aria-hidden="true"> →</span></span></span></button>`,
         )
         .join("")
     : '<div class="empty">Nenhum animal encontrado para este filtro.</div>';

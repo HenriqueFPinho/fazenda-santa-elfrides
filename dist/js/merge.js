@@ -18,7 +18,7 @@ function mergePlan(first, second, choices) {
     return Object.values(v).filter(hasInfo).join(" · ");
   }
   for (const key of Object.keys(mergeLabels)) {
-    const pair = [first, second].map(a => key === "tagNumber" ? a.tagNumber || a.id : a[key]);
+    const pair = [first, second].map(a => key === "tagNumber" ? animalTag(a) : a[key]);
     const [a,b] = pair;
     if (key === "tagNumber" && a !== b) {
       const owner = choose(key, mergeLabels[key], [first, second],pair);
@@ -84,7 +84,7 @@ function openAnimalMerge() {
   if (!allowed()) return;
   const records = db.animals.slice();
   const snapshot = JSON.stringify(db);
-  const label = a => [a.id,a.tagColor,a.breed,a.sex,a.origin,animalLots(a).map(id=>"Lote "+id).join(", ")].filter(Boolean).join(" · ");
+  const label = a => [animalLabel(a),a.breed,a.sex,a.origin,animalLots(a).map(id=>"Lote "+id).join(", ")].filter(Boolean).join(" · ");
   const buttons = (next, back=true) => '<div class="actions"><button type="button" class="primary" id="merge-next">'+next+'</button>'+(back ? '<button type="button" id="merge-back">Voltar</button>' : '')+' <button type="button" id="merge-cancel">Cancelar</button></div>';
   let a,b,choices = {};
   function wire(back,next) {
@@ -109,7 +109,7 @@ function openAnimalMerge() {
     const q = questions[i];
     if (q) {
       modal('<h2>Escolha qual registro manter</h2><p><strong>'+esc(q.title)+'</strong></p>'+
-        q.labels.map((v,j)=>'<label class="merge-choice"><input type="radio" name="merge-choice" value="'+j+'" '+(choices[q.key]===j?'checked':'')+'><span>Ficha '+(j+1)+' ('+esc([a,b][j].id)+') · '+esc(v)+'</span></label>').join("")+'<p id="merge-error" role="alert"></p>'+buttons("Continuar"));
+        q.labels.map((v,j)=>'<label class="merge-choice"><input type="radio" name="merge-choice" value="'+j+'" '+(choices[q.key]===j?'checked':'')+'><span>Ficha '+(j+1)+' ('+esc(animalLabel([a,b][j]))+') · '+esc(v)+'</span></label>').join("")+'<p id="merge-error" role="alert"></p>'+buttons("Continuar"));
       wire(()=>i ? review(i-1) : select(),()=>{
         const choice=$('input[name="merge-choice"]:checked');
         if (!choice) { $("#merge-error").textContent="Selecione o registro que deseja manter."; return; }
@@ -117,7 +117,7 @@ function openAnimalMerge() {
       });
       return;
     }
-    modal('<h2>Confirmar vínculo</h2><p>'+esc(label(a))+'<br>'+esc(label(b))+'</p><p>As duas fichas passarão a ser uma. Brinco <b>'+esc(merged.tagNumber || merged.id)+'</b> · '+esc(merged.tagColor || "Cor não informada")+'</p><p>'+merged.weights.length+' pesagem(ns) · '+merged.vaccines.length+' vacinação(ões)</p>'+buttons("Confirmar vínculo"));
+    modal('<h2>Confirmar vínculo</h2><p>'+esc(label(a))+'<br>'+esc(label(b))+'</p><p>As duas fichas passarão a ser uma. Brinco <b>'+esc(animalTag(merged))+'</b> · '+esc(merged.tagColor || "Cor não informada")+'</p><p>'+merged.weights.length+' pesagem(ns) · '+merged.vaccines.length+' vacinação(ões)</p>'+buttons("Confirmar vínculo"));
     wire(()=>i ? review(i-1) : select(),()=>{
       if (JSON.stringify(db)!==snapshot) { $("#modal").close(); toast("Os cadastros mudaram. Inicie o vínculo novamente."); return; }
       const before=db;

@@ -2,11 +2,12 @@
 
 function sessionRows() {
   if (tab === "individual") return;
+  const labels = new Map(db.animals.map(a => [a.id, animalLabel(a)]));
   $("#sessionrows").innerHTML = db.session.length
     ? db.session
         .map(
           (r) =>
-            `<div class="row"><b>${esc(r.id)}</b><span>${r.kg} kg</span></div>`,
+            `<div class="row"><b>${esc(labels.get(r.id) || animalTag(r))}</b><span>${r.kg} kg</span></div>`,
         )
         .join("") +
       `<div class="actions"><button id="finish">Finalizar sessão (${db.session.length})</button></div>`
@@ -18,7 +19,7 @@ function sessionRows() {
           db.session
             .map(
               (r) =>
-                `<div class="row"><b>${esc(r.id)}</b><span>${r.kg} kg · ${date(r.day)}</span></div>`,
+                `<div class="row"><b>${esc(labels.get(r.id) || animalTag(r))}</b><span>${r.kg} kg · ${date(r.day)}</span></div>`,
             )
             .join("") +
           '<p>Todos os registros foram salvos no aparelho.</p><button onclick="window.print()">Imprimir / salvar PDF</button>';

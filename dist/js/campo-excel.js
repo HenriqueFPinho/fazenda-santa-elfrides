@@ -8,6 +8,12 @@ function campoWorkbook(animals) {
     Banhos: [[...tag,'Data do banho']],
     Movimentações: [[...tag,'Evento','Data','Tipo','Motivo ou detalhe','Destinatário ou origem','Valor (R$)','Preço do kg (R$)']]
   };
+  const details = excelTagNotes(animals), notes = {};
+  function append(name, animal, values) {
+    const row = sheets[name].push(values);
+    const text = details.get(animal.id);
+    if (text) (notes[name] ??= []).push({column:0, row, text});
+  }
   const lots = new Set(allLots().map(lot => lot.id));
   const day = value => validDate(value) ? Date.parse(value+'T00:00:00Z')/86400000+25569 : value;
   const number = value => hasInfo(value) && Number.isFinite(Number(value)) ? Number(value) : value;
@@ -15,9 +21,9 @@ function campoWorkbook(animals) {
   for (const a of animals) {
     const ids = animalLots(a);
     ids.forEach(id => lots.add(id));
-    const identity = [String(a.tagNumber || a.id), a.tagColor, ids.join(', ')];
+    const identity = [animalTag(a), a.tagColor, ids.join(', ')];
     const sex = a.sex === 'F' ? 'Fêmea' : a.sex === 'M' ? 'Macho' : a.sex;
-    sheets.Animais.push([...identity, a.age, sex, a.breed, day(a.arrival), a.origin, a.from,
+    append("Animais", a, [...identity, a.age, sex, a.breed, day(a.arrival), a.origin, a.from,
       number(a.entryPriceKg), statusLabel(animalStatus(a))]);
     const {Cadastro, ...history} = animalSheets(a, day);
     for (const [name, [, ...records]] of Object.entries(history)) {
@@ -25,12 +31,12 @@ function campoWorkbook(animals) {
         let data = record;
         if (name === 'Pesagens') data = [number(record[1]),record[0]];
         if (name === 'Movimentações') data = [...record.slice(0,5),number(record[5]),number(record[6])];
-        sheets[name].push([...identity,...data]);
+        append(name, a, [...identity,...data]);
       }
     }
   }
   const lotOptions = [...lots].sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true}));
-  return campoExcelFile(sheets, ['Não informado', ...lotOptions]);
+  return campoExcelFile(sheets, ['Não informado', ...lotOptions], notes);
 }
 
 function campoExcelStyles() {
@@ -84,7 +90,7 @@ function campoValidation(kind, letter, end, name) {
   return `<dataValidation${tip} type="${type}"${operator} sqref="${range}" allowBlank="1" showErrorMessage="${kind==='lot'?0:1}" errorStyle="stop" errorTitle="Valor inválido" error="${error}"><formula1>${excelText(formula)}</formula1>${formula2 ? `<formula2>${formula2}</formula2>` : ''}</dataValidation>`;
 }
 
-function campoExcelFile(sheets, lotOptions) {
+function campoExcelFile(sheets, lotOptions, notes) {
   const common = [['text',24],['color',19],['lot',20]];
   const columns = {
     Animais:[...common,['age',23],['sex',15],['breed',20],['date',19],['origin',22],['plain',25],['money',23],['plain',19]],
@@ -112,7 +118,9 @@ function campoExcelFile(sheets, lotOptions) {
     const range = `A1:${col(fields.length-1)}${last}`;
     const headers = rows[0].map((header,j)=>`<tableColumn id="${j+1}" name="${excelText(header)}"/>`);
     files[`xl/tables/table${id}.xml`] = `<table xmlns="${main}" id="${id}" name="${table}" displayName="${table}" ref="${range}"><autoFilter ref="${range}"/><tableColumns count="${headers.length}">${headers.join('')}</tableColumns><tableStyleInfo name="Animais-style" showRowStripes="1" showColumnStripes="0"/></table>`;
-    files[`xl/worksheets/_rels/sheet${id}.xml.rels`] = relationships([['t1','table',`../tables/table${id}.xml`]]);
+    const relations = [['t1','table',`../tables/table${id}.xml`]];
+    const drawing = excelNotes(files, main, id, notes[name], relations);
+    files[`xl/worksheets/_rels/sheet${id}.xml.rels`] = relationships(relations);
     const rules = fields.map(([kind],j)=>campoValidation(kind,col(j),end,name)).filter(Boolean);
     const widths = fields.map(([,width],j)=>`<col min="${j+1}" max="${j+1}" width="${width}" customWidth="1"/>`);
     // M fica fora da tabela de animais e alimenta a lista de lotes das cinco abas.
@@ -133,7 +141,7 @@ function campoExcelFile(sheets, lotOptions) {
       <cols>${widths.join('')}</cols><sheetData>${data.join('')}</sheetData>${duplicates}
       <dataValidations count="${rules.length}">${rules.join('')}</dataValidations>
       <pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/>
-      <tableParts count="1"><tablePart r:id="t1"/></tableParts></worksheet>`;
+      ${drawing}<tableParts count="1"><tablePart r:id="t1"/></tableParts></worksheet>`;
   });
   return excelZip(files);
 }

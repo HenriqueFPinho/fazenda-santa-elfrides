@@ -13,11 +13,10 @@ const checkbox = {dataset: {candidate: '0'}, checked: true};
 let writes = 0;
 const context = vm.createContext({
   db: {lots: [{id: '001'}], animals: [{id: 'A', lot: ''}]},
-  signedIn: true, $: get,
-  hasInfo: v => v !== '' && v != null,
-  today: () => '2026-11-16', esc: String,
+  signedIn: true, document: {querySelector: get},
   save: () => writes++, updateLots() {}, toast() {}
 });
+vm.runInContext(fs.readFileSync('dist/js/utils.js', 'utf8'), context);
 vm.runInContext(fs.readFileSync('dist/js/lots.js', 'utf8'), context);
 vm.runInContext('viewLot = () => {}; updateLots = () => {}; bindLotAnimalSelection("001");', context);
 checkbox.onchange();

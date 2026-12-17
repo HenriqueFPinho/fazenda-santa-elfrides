@@ -113,3 +113,43 @@ test('Campo mantém o último brinco como texto mesmo com caracteres de fórmula
     assert.doesNotMatch(sheet,/<hyperlink|<f[ >]/);
   }
 });
+
+test('Campo mostra a cor ao lado do brinco sem pesquisar o sufixo da chave', ()=>{
+  const {ctx,$} = setup([animal,{...animal,id:'007 [2]',tagNumber:undefined,tagColor:'Verde'}]);
+  ctx.updateCampo();
+  const list = $('#campo-list').innerHTML;
+  assert.match(list, /<b>Brinco 007<\/b> <small>Azul<\/small>/);
+  assert.match(list, /<b>Brinco 007<\/b> <small>Verde<\/small>/);
+  assert.doesNotMatch(list,/\[2\]/);
+  assert.equal(ctx.campoAnimals('todos','2').length,0);
+  assert.equal(ctx.animalsWithTag('007').length,2);
+  assert.equal(ctx.find('007 [2]').tagColor,'Verde');
+});
+
+test('Excel distingue número e cor iguais por características em cada evento da ficha', async()=>{
+  const animals = [animal,{...animal,id:'007 [2]',tagColor:'Verde'},
+    {...animal,id:'007 [3]',lot:'002',breed:'Devon',sex:'M',exit:{day:'2026-12-15',reason:'Venda'}},
+    {...animal,id:'007 [4]'}];
+  const {ctx} = setup(animals);
+  const files = await entries(ctx.campoWorkbook(animals));
+  const notes = n=>files['xl/comments'+n+'.xml'];
+  assert.doesNotMatch(Object.values(files).join(''),/007 \[\d+\]|hyperlink/);
+  assert.doesNotMatch(notes(1),/ref="A3"|Verde/);
+  assert.match(notes(1),/Registro 1 de 2/);
+  assert.match(notes(1),/Registro 2 de 2/);
+  for (const i of [1,2,3,4,5]) {
+    assert.match(notes(i),/Lote 002 · Devon · Macho/);
+    assert.match(files['xl/worksheets/sheet'+i+'.xml'], /legacyDrawing/);
+  }
+  for (const i of [2,3,4]) {
+    assert.equal((notes(i).match(/Devon/g)||[]).length,2);
+    assert.doesNotMatch(notes(i),/ref="A[45]"/);
+  }
+  const individual = await entries(ctx.animalWorkbook(animals[2]));
+  ctx.exportLots([{id:'001',animals}]);
+  const lots = await entries(ctx.file.blob);
+  for (const file of [individual,lots]) {
+    assert.doesNotMatch(Object.values(file).join(''),/007 \[\d+\]|Identificador da ficha/);
+    assert.match(Object.values(file).join(''), /Devon/);
+  }
+});

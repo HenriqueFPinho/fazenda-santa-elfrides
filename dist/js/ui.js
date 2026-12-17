@@ -79,7 +79,7 @@ function render() {
       $("#result").textContent = "";
     };
     bindLotPicker(member => {
-      $("#search").value = member ? member.tagNumber || member.id : "";
+      $("#search").value = member ? animalTag(member) : "";
       syncSearchColors();
       $("#result").textContent = "";
       if (member) lookup(member);
@@ -203,7 +203,7 @@ function render() {
   };
   bindLotPicker(member => {
     lock();
-    $("#brinco").value = member ? member.tagNumber || member.id : "";
+    $("#brinco").value = member ? animalTag(member) : "";
     $("#new-animal").checked = false;
     syncEntryColors();
     if (member) verifyTag(member);
@@ -282,7 +282,7 @@ function bindLotPicker(onSelect) {
     onSelect(null);
     const members = allLots().find(lot=>lot.id === $("#pick-lot").value)?.animals || [];
     $("#pick-animal").innerHTML = '<option value="">' + (members.length ? 'Selecione um animal' : 'Nenhum animal neste lote') + '</option>' +
-      members.map(animal=>`<option value="${esc(animal.id)}">${esc(animal.id)} · ${statusLabel(animalStatus(animal))}</option>`).join('');
+      members.map(animal=>`<option value="${esc(animal.id)}">${esc([animalLabel(animal), ...animalTraits(animal)].join(" · "))} · ${statusLabel(animalStatus(animal))}</option>`).join('');
     $("#pick-animal").disabled = !members.length;
   };
   $("#pick-animal").onchange = () => {

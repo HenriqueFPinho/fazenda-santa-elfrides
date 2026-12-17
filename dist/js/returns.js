@@ -24,7 +24,7 @@ function applyAnimalReturn(animal, record) {
   return updated;
 }
 function openReturnForm(animal, onReturn) {
-  modal(`<form id="return-form"><h2>Retorno do animal ${esc(animal.id)}</h2><label for="return-type">Motivo do retorno</label><select id="return-type" required><option value="">Selecione</option><option>Compra</option><option>Transferência</option></select><div id="return-fields"></div><p id="return-error" role="alert"></p><div class="actions"><button type="submit" class="primary">Registrar retorno</button><button type="button" id="return-back">Voltar</button></div></form>`);
+  modal(`<form id="return-form"><h2>Retorno do animal ${esc(animalLabel(animal))}</h2><label for="return-type">Motivo do retorno</label><select id="return-type" required><option value="">Selecione</option><option>Compra</option><option>Transferência</option></select><div id="return-fields"></div><p id="return-error" role="alert"></p><div class="actions"><button type="submit" class="primary">Registrar retorno</button><button type="button" id="return-back">Voltar</button></div></form>`);
   $('#modal-close').hidden=true;
   $('#return-back').onclick=()=>offerAnimalReturn(animal, onReturn);
   $('#return-type').onchange=()=>{

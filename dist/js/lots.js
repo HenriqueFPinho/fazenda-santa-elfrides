@@ -105,13 +105,13 @@ function renderLots() {
 
 function updateLots() {
   const query = lotKey($('#lot-search').value),kind = $('#lot-filter').value;
-  const lots = allLots().filter(lot=>(!kind || lot.kind===kind) && (lotKey(lot.id).includes(query) || lot.animals.some(a=>lotKey(a.id).includes(query))));
+  const lots = allLots().filter(lot=>(!kind || lot.kind===kind) && (lotKey(lot.id).includes(query) || lot.animals.some(a=>lotKey(animalTag(a)).includes(query))));
   $('#lot-export').disabled = !lots.length;
   $('#lot-export').onclick = () => exportLots(lots);
   $('#lot-count').textContent = `${lots.length} lote(s) encontrado(s)`;
   $('#lot-list').innerHTML = lots.length ? lots.map((lot,i)=>{
     const outcome = lotOutcome(lot);
-    return `<article class="lot-card"><div class="row"><h3>Lote ${esc(lot.id)}</h3><span class="pill">${esc(lot.kind || 'Cadastro pendente')}</span></div><dl class="animal-details"><div><dt>Propriedade de origem</dt><dd>${esc(lot.originProperty || 'Não informada')}</dd></div><div><dt>Data de entrada</dt><dd>${date(lot.entryDate)}</dd></div><div><dt>Total gasto</dt><dd>${money(lot.spent)}</dd></div>${recordedLotExitDetail(lot, outcome) || animalDetail("Previsão de saída", date(lot.plannedExitDate))}<div><dt>Valor recebido</dt><dd>${outcome.received !== undefined ? money(outcome.received) : 'Aguardando saída / valor'}</dd></div></dl><p>${lot.animals.length} animal(is) · Brincos: ${lot.animals.length ? lot.animals.map(a=>esc(a.id)).join(', ') : 'Nenhum animal vinculado'}</p><button type="button" data-lot-index="${i}">Ver lote →</button></article>`;
+    return `<article class="lot-card"><div class="row"><h3>Lote ${esc(lot.id)}</h3><span class="pill">${esc(lot.kind || 'Cadastro pendente')}</span></div><dl class="animal-details"><div><dt>Propriedade de origem</dt><dd>${esc(lot.originProperty || 'Não informada')}</dd></div><div><dt>Data de entrada</dt><dd>${date(lot.entryDate)}</dd></div><div><dt>Total gasto</dt><dd>${money(lot.spent)}</dd></div>${recordedLotExitDetail(lot, outcome) || animalDetail("Previsão de saída", date(lot.plannedExitDate))}<div><dt>Valor recebido</dt><dd>${outcome.received !== undefined ? money(outcome.received) : 'Aguardando saída / valor'}</dd></div></dl><p>${lot.animals.length} animal(is) · Brincos: ${lot.animals.length ? lot.animals.map(a=>esc(animalLabel(a))).join(', ') : 'Nenhum animal vinculado'}</p><button type="button" data-lot-index="${i}">Ver lote →</button></article>`;
   }).join('') : '<div class="empty">Nenhum lote encontrado.</div>';
   $('#lot-list').querySelectorAll('[data-lot-index]').forEach(button=>button.onclick=()=>viewLot(lots[Number(button.dataset.lotIndex)]));
 }
@@ -119,7 +119,7 @@ function updateLots() {
 function viewLot(lot) {
   lot = allLots().find(item => item.id === lot.id) || lot;
   const outcome = lotOutcome(lot);
-  modal(`<h2>Lote ${esc(lot.id)}</h2><p>${esc(lot.kind || 'Complete os dados deste lote')} · Entrada: ${date(lot.entryDate)}</p><dl class="animal-details"><div><dt>Propriedade de origem</dt><dd>${esc(lot.originProperty || 'Não informada')}</dd></div><div><dt>Valor total gasto</dt><dd>${money(lot.spent)}</dd></div><div><dt>Previsão de saída</dt><dd>${date(lot.plannedExitDate)}</dd></div>${recordedLotExitDetail(lot, outcome)}<div><dt>Valor recebido</dt><dd>${outcome.received !== undefined ? money(outcome.received) : 'Não informado'}</dd></div></dl>${outcome.automatic ? '<p>Resultado calculado pelas saídas registradas nas fichas dos animais.</p>' : ''}<h3>Animais vinculados (${lot.animals.length})</h3><div class="lot-animals">${lot.animals.map((a,i)=>`<button type="button" data-member="${i}">${esc(a.id)} · ${statusLabel(animalStatus(a))}</button>`).join('') || '<p>Nenhum animal vinculado.</p>'}</div>${canManageAnimal() && lotAcceptsAnimals(lot) ? `<section class="lot-add-section"><div id="lot-selection"><h3>Adicionar animais ao lote</h3>${field("lot-animal-search", "Buscar animal pelo brinco")}<div id="lot-candidates" class="lot-candidates"></div><button type="button" class="primary" id="add-lot-animals" disabled>Adicionar selecionados</button></div><div id="lot-confirmation" hidden><h3>Deseja confirmar registro? Alteração não poderá ser revogada</h3><p id="lot-confirm-error" role="alert"></p><div class="actions"><button type="button" class="primary" id="confirm-lot-animals">Confirmar</button><button type="button" id="cancel-lot-animals">Voltar</button></div></div></section>` : ""}<div class="actions lot-detail-actions"><button id="lot-detail-back">Voltar</button>${canManageAnimal() ? `<div class="lot-admin-tools"><button id="edit-lot" class="admin-icon" aria-label="Editar lote" title="Editar lote">⚙</button><button id="delete-lot" class="admin-icon" aria-label="Excluir lote" title="Excluir lote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button></div>` : ""}</div>`);
+  modal(`<h2>Lote ${esc(lot.id)}</h2><p>${esc(lot.kind || 'Complete os dados deste lote')} · Entrada: ${date(lot.entryDate)}</p><dl class="animal-details"><div><dt>Propriedade de origem</dt><dd>${esc(lot.originProperty || 'Não informada')}</dd></div><div><dt>Valor total gasto</dt><dd>${money(lot.spent)}</dd></div><div><dt>Previsão de saída</dt><dd>${date(lot.plannedExitDate)}</dd></div>${recordedLotExitDetail(lot, outcome)}<div><dt>Valor recebido</dt><dd>${outcome.received !== undefined ? money(outcome.received) : 'Não informado'}</dd></div></dl>${outcome.automatic ? '<p>Resultado calculado pelas saídas registradas nas fichas dos animais.</p>' : ''}<h3>Animais vinculados (${lot.animals.length})</h3><div class="lot-animals">${lot.animals.map((a,i)=>`<button type="button" data-member="${i}">${esc(animalLabel(a))} · ${statusLabel(animalStatus(a))}</button>`).join('') || '<p>Nenhum animal vinculado.</p>'}</div>${canManageAnimal() && lotAcceptsAnimals(lot) ? `<section class="lot-add-section"><div id="lot-selection"><h3>Adicionar animais ao lote</h3>${field("lot-animal-search", "Buscar animal pelo brinco")}<div id="lot-candidates" class="lot-candidates"></div><button type="button" class="primary" id="add-lot-animals" disabled>Adicionar selecionados</button></div><div id="lot-confirmation" hidden><h3>Deseja confirmar registro? Alteração não poderá ser revogada</h3><p id="lot-confirm-error" role="alert"></p><div class="actions"><button type="button" class="primary" id="confirm-lot-animals">Confirmar</button><button type="button" id="cancel-lot-animals">Voltar</button></div></div></section>` : ""}<div class="actions lot-detail-actions"><button id="lot-detail-back">Voltar</button>${canManageAnimal() ? `<div class="lot-admin-tools"><button id="edit-lot" class="admin-icon" aria-label="Editar lote" title="Editar lote">⚙</button><button id="delete-lot" class="admin-icon" aria-label="Excluir lote" title="Excluir lote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button></div>` : ""}</div>`);
   if (canManageAnimal() && lotAcceptsAnimals(lot)) bindLotAnimalSelection(lot.id);
   $('#modal-close').hidden=true;
   $('#lot-detail-back').onclick=()=>$('#modal').close();
@@ -234,12 +234,12 @@ function bindLotAnimalSelection(lotId) {
   const selected = new Set();
   const refresh = () => {
     const query = lotKey($('#lot-animal-search').value);
-    const animals = db.animals.filter(animal => lotKey(animal.id).includes(query))
-      .sort((a,b) => a.id.localeCompare(b.id, 'pt-BR', {numeric:true}));
+    const animals = db.animals.filter(animal => lotKey(animalTag(animal)).includes(query))
+      .sort((a,b) => animalTag(a).localeCompare(animalTag(b), 'pt-BR', {numeric:true}));
     $('#lot-candidates').innerHTML = animals.map((animal, index) => {
       const [linkedLot] = animalLots(animal);
       const blocked = Boolean(linkedLot || animal.exit);
-      return `<label class="lot-candidate"><input type="checkbox" data-candidate="${index}" ${blocked ? 'disabled' : ''} ${selected.has(animal.id) ? 'checked' : ''}><span><b>${esc(animal.id)}</b>${linkedLot ? `<small>Vinculado ao Lote ${esc(linkedLot)}</small>` : ''}${animal.exit ? `<small>${esc(statusLabel(animalStatus(animal)))} · Fora da fazenda</small>` : ''}</span></label>`;
+      return `<label class="lot-candidate"><input type="checkbox" data-candidate="${index}" ${blocked ? 'disabled' : ''} ${selected.has(animal.id) ? 'checked' : ''}><span><b>${esc(animalLabel(animal))}</b>${linkedLot ? `<small>Vinculado ao Lote ${esc(linkedLot)}</small>` : ''}${animal.exit ? `<small>${esc(statusLabel(animalStatus(animal)))} · Fora da fazenda</small>` : ''}</span></label>`;
     }).join('') || '<p>Nenhum animal encontrado.</p>';
     $('#lot-candidates').querySelectorAll('[data-candidate]').forEach(input => {
       input.onchange = () => {
@@ -286,17 +286,20 @@ function bindLotAnimalSelection(lotId) {
 }
 
 function exportLots(lots) {
+  const details = excelTagNotes(lots.flatMap(lot => lot.animals));
+  const notes = [];
   const sheets = {
     Lotes: [['Lote','Origem','Propriedade de origem','Entrada','Total gasto (R$)','Previsão de saída','Situação da saída','Data da saída ou previsão','Valor recebido (R$)','Quantidade de animais']],
-    Animais: [['Lote','Identificador da ficha','Brinco','Cor do brinco','Situação']]
+    Animais: [['Lote','Raça','Brinco','Cor do brinco','Situação']]
   };
   const day = value => value ? date(value) : '';
   for (const lot of lots) {
     const outcome = lotOutcome(lot);
     sheets.Lotes.push([lot.id,lot.kind,lot.originProperty,day(lot.entryDate),lot.spent,day(lot.plannedExitDate),outcome.label,day(outcome.day),outcome.received,lot.animals.length]);
     for (const animal of lot.animals) {
-      sheets.Animais.push([lot.id,animal.id,animal.tagNumber || animal.id,animal.tagColor,statusLabel(animalStatus(animal))]);
+      const row = sheets.Animais.push([lot.id,animal.breed,animalTag(animal),animal.tagColor,statusLabel(animalStatus(animal))]);
+      if (details.has(animal.id)) notes.push({column:2, row, text:details.get(animal.id)});
     }
   }
-  download("Lotes.xlsx", workbook(sheets), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  download("Lotes.xlsx", workbook(sheets, {Animais:notes}), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 }
