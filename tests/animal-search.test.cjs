@@ -174,24 +174,48 @@ for (const tab of ['individual', 'sessao']) {
     assert.equal(search.dataset.recordId, 'B01 [3]');
     assert.equal(search.dataset.color, 'Verde');
   });
-}
 
-test('Novo cadastro dispensa cor em número inédito e permite diferenciar uma segunda ficha', () => {
-  const {node, search, color, type, message} = consultation('individual');
-  node('#new-animal').checked = true;
-  node('#new-animal').onchange();
-  type('NOVO');
-  node('#verify').onclick();
-  assert.equal(search.dataset.verified, 'NOVO');
-  assert.equal(color.disabled, true);
-  type('A01');
-  node('#verify').onclick();
-  assert.match(message(), /Selecione uma cor/);
-  color.value = 'Amarelo';
-  node('#verify').onclick();
-  assert.equal(search.dataset.color, 'Amarelo');
-  assert.equal(search.dataset.recordId, '');
-  type('B01');
-  assert.deepEqual(colorOptions(color).filter(([, enabled]) => enabled).map(([value]) => value),
-    ['Azul', 'Verde', 'sem-cor']);
-});
+  test(`${tab} exige número e cor no novo cadastro e permite pesquisar pelo lote`, () => {
+    const {node, search, color, type, message} = consultation(tab);
+    const html = node('#view').innerHTML;
+    assert.match(html, /id="new-animal"[\s\S]*id="brinco"/);
+    assert.equal(search.required, false);
+    node('#verify').onclick();
+    assert.equal(node('#entry .animal-lot-picker').open, true);
+    const create = node('#new-animal');
+    create.checked = true;
+    create.onchange();
+    assert.equal(search.required, true);
+    assert.equal(color.required, true);
+    assert.equal(color.disabled, false);
+    type('   ');
+    node('#verify').onclick();
+    assert.match(message(), /Informe o brinco/);
+    assert.equal(search.dataset.verified, undefined);
+    type('NOVO');
+    node('#verify').onclick();
+    assert.match(message(), /Selecione uma cor/);
+    assert.equal(search.dataset.verified, undefined);
+    color.value = 'Amarelo';
+    node('#verify').onclick();
+    assert.equal(search.dataset.verified, 'NOVO');
+    assert.equal(search.dataset.color, 'Amarelo');
+    type('B01');
+    assert.equal(search.dataset.verified, undefined);
+    assert.equal(color.value, '');
+    assert.deepEqual(colorOptions(color).map(([value]) => value),
+      ['Vermelho', 'Azul', 'Amarelo', 'Laranja', 'Verde', 'Outro']);
+    color.value = 'Amarelo';
+    node('#verify').onclick();
+    assert.equal(search.dataset.recordId, '');
+    assert.equal(search.dataset.color, 'Amarelo');
+    create.checked = false;
+    create.onchange();
+    assert.equal(search.required, false);
+    assert.equal(color.value, '');
+    assert.equal(color.required, true);
+    type('A01');
+    assert.equal(color.required, false);
+    assert.equal(color.disabled, true);
+  });
+}

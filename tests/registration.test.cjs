@@ -6,7 +6,19 @@ for(const f of ['config','utils','rules','lots','ui','records','auth'])vm.runInC
 const run=s=>vm.runInContext(s,ctx);
 run("signedIn=true;currentRole='operador'");
 ctx.render=()=>{};ctx.stats=()=>{};ctx.toast=s=>message=s;ctx.confirmRecord=async()=>true;ctx.showDepartedMessage=()=>{message='blocked'};
-function fields(id,weight,day='2026-11-07'){node('#brinco').value=id;node('#brinco').dataset.verified=id;node('#brinco').dataset.color='';node('#tag-color').value='';node('#new-animal').checked=!run('find('+JSON.stringify(id)+')');node('#weight').value=weight;node('#day').value=day;node('#vaccinated').checked=false;for(const k of ['age','breed','sex','arrival','origin','from','entryPriceKg','lot'])node('#'+k).value='';}
+function fields(id, weight, day = '2026-11-07') {
+  const creating = !run('find(' + JSON.stringify(id) + ')');
+  const color = creating ? 'Azul' : '';
+  node('#new-animal').checked = creating;
+  node('#brinco').value = id;
+  node('#brinco').dataset.verified = id;
+  node('#brinco').dataset.color = node('#tag-color').value = color;
+  node('#weight').value = weight;
+  node('#day').value = day;
+  node('#vaccinated').checked = false;
+  for (const key of ['age', 'breed', 'sex', 'arrival', 'origin', 'from', 'entryPriceKg', 'lot'])
+    node('#' + key).value = '';
+}
 (async()=>{
 assert.equal(run("Object.hasOwn(LOGIN_HASHES, 'admin')"),false);
 assert.equal(await run("hash('220405').then(h=>h===SECURITY_HASH)"),true);
@@ -27,7 +39,13 @@ assert.equal(run("find('LOTE-FECHADO')"),undefined);
 assert.match(message,/lote já recebeu uma saída/);
 run("tab='sessao'");
 ctx.confirmRecord=async()=>false;fields('CANCELADO','200');await run('submit({preventDefault(){}})');assert.equal(run("find('CANCELADO')"),undefined);
-assert.equal(run("find('NOVO').tagColor"),undefined);
+assert.equal(run("find('NOVO').tagColor"), 'Azul');
+for (const invalidColor of ['', 'sem-cor', 'Inválida']) {
+  fields('SEM-COR', '250');
+  node('#brinco').dataset.color = node('#tag-color').value = invalidColor;
+  await run('submit({preventDefault(){}})');
+  assert.equal(run("find('SEM-COR')"), undefined);
+}
 ctx.confirmRecord=async()=>true;
 run("db.animals.push({id:'REP',tagNumber:'REP',tagColor:'Azul',weights:[],vaccines:[]},{id:'REP [2]',tagNumber:'REP',tagColor:'Verde',weights:[],vaccines:[]})");
 fields('REP','260');

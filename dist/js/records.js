@@ -148,7 +148,7 @@ async function submit(e) {
     a = {
       id: newAnimalId(id),
       tagNumber: id,
-      ...(color && color !== NO_TAG_COLOR ? {tagColor: color} : {}),
+      tagColor: color,
       age: "",
       sex: "",
       breed: "",

@@ -126,9 +126,9 @@ function tagColorValue(animal) {
 }
 
 function tagColorChoices(candidates, creating = false) {
-  if (candidates.length > 1) return [...new Set(candidates.map(tagColorValue))];
-  // Ao criar a segunda ficha com o mesmo número, uma cor diferente pode identificá-la.
-  return creating && candidates.length === 1 ? TAG_COLORS : [];
+  if (creating) return TAG_COLORS;
+  if (candidates.length < 2) return [];
+  return [...new Set(candidates.map(tagColorValue))];
 }
 
 function updateTagColorSelect(select, choices, selected = "") {

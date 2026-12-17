@@ -731,6 +731,31 @@ dialog {
   margin-top: 24px;
 }
 
+#tag-hint {
+  margin: 8px 0 12px;
+  font-size: 13px;
+}
+
+#profile-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #252e27;
+  border-color: #596d5c;
+  border-radius: 24px;
+  color: #c4d7c5;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+#profile-legend::before {
+  content: "i" / "";
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  width: 16px;
+  font: bold 14px/16px Georgia, serif;
+}
+
 #modal label.merge-choice { display: flex; align-items: center; gap: .65rem; }
 #modal .merge-choice input[type="radio"] { flex: 0 0 auto; width: 1.1rem; height: 1.1rem; min-height: 0; margin: 0; padding: 0; }
 

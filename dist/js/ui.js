@@ -87,7 +87,14 @@ function render() {
     return;
   }
   $("#view").innerHTML =
-    `<div class="grid ${tab === "individual" ? "individual-grid" : ""}"><form class="card" id="entry"><div class="row"><h2>${tab === "sessao" ? "Próximo animal" : "Dados do registro"}</h2>${tab === "individual" && currentRole === "tecnico" ? '<button type="button" id="merge-animals">Vincular cadastros</button>' : ""}</div>${field("brinco", "Brinco do animal")}<label for="tag-color">Cor do brinco</label><select id="tag-color" disabled></select><label><input type="checkbox" id="new-animal">Novo cadastro</label><button type="button" id="verify" style="margin-top:12px">Verificar brinco</button><p>Informe o brinco e clique em "Verificar brinco".</p>${animalLotPicker()}${tab === "sessao" ? `<div class="fields">${field("weight", "Peso (kg)", "number")}${field("day", "Data", "date", db.lastWeighingDay || today())}</div>` : ""}${tab === "sessao" ? '<label id="complete-option" hidden><input type="checkbox" id="complete-profile">Completar cadastro</label>' : ""}<div id="profile-fields" ${tab === "sessao" ? "hidden" : ""}>${profileFields()}</div><label><input type="checkbox" id="vaccinated">${tab === "sessao" ? "Vacinado nesta pesagem" : "Adicionar vacinação"}</label><div id="vfields" hidden>${tab === "sessao" ? '<label><input type="checkbox" id="repeat-vaccine">Aplicar na próxima pesagem</label>' : ""}${field("vname", "Nome da vacina")}<div class="fields">${tab === "individual" ? field("vday", "Data que foi realizada", "date", today()) : ""}${field("next", "Próxima dose (opcional)", "date")}</div></div>${tab === "sessao" ? '<label><input type="checkbox" id="bathed">Gado banhado</label>' : ""}<div class="actions"><button class="primary" id="save-entry" type="button">Registrar</button></div></form>${tab === "sessao" ? '<div class="card"><h2>Nesta sessão</h2><div id="sessionrows"></div></div>' : ""}</div>`;
+    `<div class="grid ${tab === "individual" ? "individual-grid" : ""}"><form class="card" id="entry"><div class="row"><h2>${tab === "sessao" ? "Próximo animal" : "Dados do registro"}</h2>${tab === "individual" && currentRole === "tecnico" ? '<button type="button" id="merge-animals">Vincular cadastros</button>' : ""}</div>
+      <label><input type="checkbox" id="new-animal">Novo cadastro</label>
+      ${field("brinco", "Brinco do animal")}
+      <label for="tag-color">Cor do brinco</label>
+      <select id="tag-color" disabled></select>
+      <p id="tag-hint"></p>
+      <button type="button" id="verify">Verificar brinco</button>
+      ${animalLotPicker()}${tab === "sessao" ? `<div class="fields">${field("weight", "Peso (kg)", "number")}${field("day", "Data", "date", db.lastWeighingDay || today())}</div>` : ""}${tab === "sessao" ? '<label id="complete-option" hidden><input type="checkbox" id="complete-profile">Completar cadastro</label>' : ""}<div id="profile-fields" ${tab === "sessao" ? "hidden" : ""}>${profileFields()}</div><label><input type="checkbox" id="vaccinated">${tab === "sessao" ? "Vacinado nesta pesagem" : "Adicionar vacinação"}</label><div id="vfields" hidden>${tab === "sessao" ? '<label><input type="checkbox" id="repeat-vaccine">Aplicar na próxima pesagem</label>' : ""}${field("vname", "Nome da vacina")}<div class="fields">${tab === "individual" ? field("vday", "Data que foi realizada", "date", today()) : ""}${field("next", "Próxima dose (opcional)", "date")}</div></div>${tab === "sessao" ? '<label><input type="checkbox" id="bathed">Gado banhado</label>' : ""}<div class="actions"><button class="primary" id="save-entry" type="button">Registrar</button></div></form>${tab === "sessao" ? '<div class="card"><h2>Nesta sessão</h2><div id="sessionrows"></div></div>' : ""}</div>`;
   if (tab === "individual" && currentRole === "tecnico") $("#merge-animals").onclick = openAnimalMerge;
   $("#profile-legend").onclick = showProfileLegend;
   $("#entryPriceKg").min = "0";
@@ -108,7 +115,6 @@ function render() {
       }
     };
   }
-  $("#brinco").required = true;
   $("#vaccinated").onchange = () => {
     const checked = $("#vaccinated").checked;
     $("#vfields").hidden = !checked;
@@ -168,23 +174,32 @@ function render() {
     delete $("#brinco").dataset.verified;
     delete $("#brinco").dataset.color;
   };
-  const syncEntryColors = () => {
+  const syncEntryColors = (selectedColor = "") => {
+    const creating = $("#new-animal").checked;
     const tag = $("#brinco").value.trim().toUpperCase();
-    updateTagColorSelect($("#tag-color"), tagColorChoices(animalsWithTag(tag), $("#new-animal").checked));
+    const choices = tagColorChoices(animalsWithTag(tag), creating);
+    $("#brinco").required = creating;
+    $("#tag-color").required = choices.length > 0;
+    updateTagColorSelect($("#tag-color"), choices, selectedColor);
+    const hint = $("#tag-hint");
+    if (creating) hint.textContent = "Número e cor são obrigatórios.";
+    else if (choices.length) hint.textContent = "Número repetido. Selecione a cor do brinco.";
+    else hint.textContent = "Digite o número ou escolha pelo lote.";
   };
   lock();
   syncEntryColors();
   $("#tag-color").onchange = lock;
-  $("#new-animal").onchange = () => {
+  const resetEntry = (selectedColor = "") => {
     lock();
-    syncEntryColors();
-  };
-  $("#brinco").oninput = () => {
-    lock();
-    syncEntryColors();
+    syncEntryColors(selectedColor);
     $("#pick-lot").value = "";
     $("#pick-animal").innerHTML = '<option value="">Selecione primeiro um lote</option>';
     $("#pick-animal").disabled = true;
+  };
+  $("#new-animal").onchange = () => resetEntry();
+  $("#brinco").oninput = () => {
+    const sameDraft = $("#new-animal").checked && !$("#brinco").dataset.verified;
+    resetEntry(sameDraft ? $("#tag-color").value : "");
   };
   bindLotPicker(member => {
     lock();
@@ -196,6 +211,12 @@ function render() {
   $("#verify").onclick = () => verifyTag();
   function verifyTag(selected) {
     const id = $("#brinco").value.trim().toUpperCase();
+    const creating = $("#new-animal").checked;
+    if (!id && !creating) {
+      $("#entry .animal-lot-picker").open = true;
+      $("#pick-lot").focus();
+      return;
+    }
     if (!id) {
       toast("⚠️ Informe o brinco do animal.");
       $("#brinco").focus();
@@ -203,7 +224,6 @@ function render() {
     }
     $("#brinco").value = id;
     const candidates = animalsWithTag(id);
-    const creating = $("#new-animal").checked;
     const choices = tagColorChoices(candidates, creating);
     const color = $("#tag-color");
     const selectedAnimal = !creating && candidates.includes(selected) ? selected : null;
